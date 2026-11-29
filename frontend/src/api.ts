@@ -20,7 +20,7 @@ export type Assignment = {
   status: string; due_at: string | null; timezone: string;
   recipient_id?: string | null; my_status?: string | null;
 };
-export type Notification = { id: string; title: string; message: string; read_at?: string | null; created_at: string };
+export type ClassroomStudent = { user_id: string; full_name: string; email: string; membership_status: string; telegram_linked: boolean; telegram_username?: string | null };\nexport type Notification = { id: string; title: string; message: string; read_at?: string | null; created_at: string };
 
 export const authApi = {
   async login(email: string, password: string) {
@@ -48,7 +48,7 @@ export const classroomApi = {
   async addTeacher(classroomId: string, userId: string) { return (await api.post(`/classrooms/${classroomId}/teachers`, { user_id: userId })).data; },
   async addTeacherByEmail(classroomId: string, email: string) { return (await api.post(`/classrooms/${classroomId}/teachers/by-email`, { email })).data; },
   async addStudent(classroomId: string, userId: string) { return (await api.post(`/classrooms/${classroomId}/students`, { user_id: userId })).data; },
-  async addStudentByEmail(classroomId: string, email: string) { return (await api.post(`/classrooms/${classroomId}/students/by-email`, { email })).data; },
+  async addStudentByEmail(classroomId: string, email: string) { return (await api.post(`/classrooms/${classroomId}/students/by-email`, { email })).data; },\n  async listStudents(classroomId: string) { return (await api.get<ClassroomStudent[]>(`/classrooms/${classroomId}/students`)).data; },
 };
 
 export const assignmentApi = {
