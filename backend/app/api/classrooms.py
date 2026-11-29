@@ -39,7 +39,7 @@ async def create_classroom_endpoint(
     """Create a classroom as an authorized school coordinator."""
 
     try:
-        classroom = await create_classroom(
+        classroom, school_timezone = await create_classroom(
             db,
             actor_user_id=current_user.id,
             school_id=request.school_id,
@@ -63,7 +63,13 @@ async def create_classroom_endpoint(
             detail="A classroom with this name may already exist in this school.",
         ) from None
 
-    return ClassroomResponse.model_validate(classroom)
+    return ClassroomResponse(
+        id=classroom.id,
+        school_id=classroom.school_id,
+        name=classroom.name,
+        grade_label=classroom.grade_label,
+        school_timezone=school_timezone,
+    )
 
 
 @router.get(
@@ -82,8 +88,14 @@ async def get_classrooms(
     )
 
     return [
-        ClassroomResponse.model_validate(classroom)
-        for classroom in classrooms
+        ClassroomResponse(
+            id=classroom.id,
+            school_id=classroom.school_id,
+            name=classroom.name,
+            grade_label=classroom.grade_label,
+            school_timezone=school_timezone,
+        )
+        for classroom, school_timezone in classrooms
     ]
 
 
