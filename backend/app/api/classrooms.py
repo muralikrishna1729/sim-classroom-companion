@@ -34,6 +34,7 @@ from app.schemas.classroom import (
     ClassroomStudentEmailRequest,
     ClassroomMembershipResponse,
     ClassroomResponse,
+    ClassroomStudentResponse,
 )
 
 router = APIRouter(prefix="/classrooms", tags=["Classrooms"])
