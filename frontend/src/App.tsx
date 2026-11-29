@@ -125,7 +125,7 @@ function App() {
             <section className="panel activity-panel"><div className="panel-heading"><div><h3>Recent activity</h3><p>Updates from your classroom.</p></div><span className="live-dot">LIVE</span></div>{notifications.slice(0,4).length ? notifications.slice(0,4).map(n=><div className="activity-row" key={n.id}><div className="activity-icon"><Bell size={15}/></div><div><strong>{n.title}</strong><p>{n.message}</p><small>{new Date(n.created_at).toLocaleString()}</small></div></div>) : <div className="empty-state compact">You're all caught up.<span>New classroom updates will show here.</span></div>}</section></div>
         </>}
         {(page === "Assignments" || page === "My assignments") && <><div className="page-title-row"><div><div className="eyebrow">STAY ON TRACK</div><h1>{page}</h1><p>{role === "teacher" ? "Create, organize and follow assignment progress." : "Everything you need to finish your classroom work."}</p></div>{role === "teacher" && <button className="primary-button" onClick={()=>setShowCreate(true)}><Plus size={17}/> New assignment</button>}</div><section className="panel table-panel"><div className="panel-heading"><div><h3>All assignments</h3><p>{visibleAssignments.length} assignments found</p></div><span className="filter-chip">All statuses <ChevronDown size={14}/></span></div>{visibleAssignments.length ? visibleAssignments.map(a=><AssignmentRow key={a.id} item={a}/>) : <div className="empty-state">No assignments found.</div>}</section></>}
-        {page === "Classrooms" && <><div className="page-title-row"><div><div className="eyebrow">YOUR LEARNING SPACES</div><h1>Classrooms</h1><p>All the classrooms connected to your account.</p></div></div><div className="classroom-grid">{classrooms.map((c,i)=><div className="classroom-card" key={c.id}><div className={`classroom-cover cover-${i%4}`}><GraduationCap size={28}/><span>0{i+1}</span></div><div className="classroom-body"><small>{c.grade_label || "CLASSROOM"}</small><h3>{c.name}</h3><p>Classroom workspace</p></div></div>)}{!classrooms.length && <div className="panel empty-state">No classrooms are linked to your account yet.</div>}</div></>}
+        {page === "Classrooms" && <><div className="page-title-row"><div><div className="eyebrow">YOUR LEARNING SPACES</div><h1>Classrooms</h1><p>All the classrooms connected to your account.</p></div></div><div className="classroom-grid">{classrooms.map((c,i)=><div className="classroom-card" key={c.id}><div className={`classroom-cover cover-${i%4}`}><GraduationCap size={28}/><span>0{i+1}</span></div><div className="classroom-body"><small>{c.grade_label || "CLASSROOM"}</small><h3>{c.name}</h3><p>Classroom workspace</p></div></div>)}{!classrooms.length && <div className="panel empty-state">No classrooms are linked to your account yet.</div>}</div>{role === "teacher" && <StudentEnrollment classrooms={classrooms} refresh={refresh} notify={setNotice}/>}</>}
         {page === "School setup" && <SchoolSetup user={user} schools={schools} classrooms={classrooms} refresh={refresh} notify={setNotice}/>}
         {page === "Submissions" && <section className="panel"><div className="panel-heading"><div><h3>Submission review</h3><p>Teacher review workspace</p></div></div><div className="empty-state">Your submission review endpoint is ready. We'll connect the detailed review table in the next frontend iteration.</div></section>}
         {page === "Feedback" && <section className="panel"><div className="empty-state">Feedback from your teacher will appear here after a submission is reviewed.</div></section>}
@@ -135,6 +135,36 @@ function App() {
     </main>
     {showCreate && <CreateAssignment classrooms={classrooms} close={()=>setShowCreate(false)} created={()=>{setShowCreate(false);setNotice({kind:"success",text:"Assignment created and distributed."});void refresh();}} error={text=>setNotice({kind:"error",text})}/>}
   </div>;
+}
+
+
+function StudentEnrollment({classrooms,refresh,notify}:{classrooms:Classroom[];refresh:()=>Promise<void>;notify:(notice:Notice)=>void}) {
+  const [classroomId,setClassroomId]=useState(classrooms[0]?.id||"");
+  const [email,setEmail]=useState("");
+  const [busy,setBusy]=useState(false);
+  useEffect(()=>{if(!classrooms.some(item=>item.id===classroomId)&&classrooms[0])setClassroomId(classrooms[0].id);},[classrooms,classroomId]);
+  const submit=async(event:React.FormEvent)=>{
+    event.preventDefault();
+    if(!classroomId)return;
+    setBusy(true);
+    try{
+      await classroomApi.addStudentByEmail(classroomId,email.trim());
+      setEmail("");
+      await refresh();
+      notify({kind:"success",text:"Student enrolled in your classroom."});
+    }catch(error:any){
+      notify({kind:"error",text:getApiErrorMessage(error,"The student could not be enrolled.")});
+    }finally{setBusy(false);}
+  };
+  return <section className="panel setup-panel">
+    <div className="panel-heading"><div><h3>Enroll a student</h3><p>Add a registered student to one of your classrooms.</p></div></div>
+    <form onSubmit={submit}>
+      <label>Classroom<select required value={classroomId} onChange={event=>setClassroomId(event.target.value)}><option value="">Select a classroom</option>{classrooms.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+      <label>Student email<input type="email" required value={email} onChange={event=>setEmail(event.target.value)} placeholder="student@school.com"/></label>
+      <button className="primary-button" disabled={busy||!classroomId||!email.trim()}><Users size={15}/> {busy?"Enrolling…":"Enroll student"}</button>
+    </form>
+    <p className="setup-hint">The student must register first. You can enroll students only in classrooms where you have an active teacher membership.</p>
+  </section>;
 }
 
 
