@@ -12,7 +12,7 @@ api.interceptors.request.use((config) => {
 });
 
 export type User = { id: string; full_name: string; email: string };
-export type Classroom = { id: string; school_id: string; name: string; grade_label?: string | null };
+export type Classroom = { id: string; school_id: string; name: string; grade_label?: string | null; school_timezone: string };
 export type School = { id: string; name: string; timezone: string; is_active: boolean };
 export type Assignment = {
   id: string; classroom_id: string; title: string; instructions: string;
