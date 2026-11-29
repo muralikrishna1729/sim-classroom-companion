@@ -8,7 +8,17 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import (\n    ClassMembership, ClassRole, Classroom, MembershipStatus, School,\n    SchoolMembership, SchoolRole, TelegramIdentity, User,\n)
+from app.db.models import (
+    ClassMembership,
+    ClassRole,
+    Classroom,
+    MembershipStatus,
+    School,
+    SchoolMembership,
+    SchoolRole,
+    TelegramIdentity,
+    User,
+)
 from app.db.session import get_db
 from app.dependencies.auth import get_current_user
 from app.domains.classrooms import (
