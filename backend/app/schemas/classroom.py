@@ -31,6 +31,15 @@ class ClassroomMemberRequest(BaseModel):
     user_id: UUID
 
 
+class ClassroomTeacherEmailRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        return value.strip().lower()
+
+
 class ClassroomResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
