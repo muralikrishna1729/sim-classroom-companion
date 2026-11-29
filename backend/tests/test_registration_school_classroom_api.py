@@ -156,6 +156,24 @@ def test_coordinator_can_create_school(client, current_user, monkeypatch):
     }
 
 
+def test_teacher_only_account_cannot_create_another_school(client, current_user, monkeypatch):
+    authenticate_as(current_user)
+
+    async def denied(*args, **kwargs):
+        raise school_domain.SchoolRuleViolation(
+            "Only a school coordinator can create another school. Ask your coordinator to grant access."
+        )
+
+    monkeypatch.setattr("app.api.schools.create_school", denied)
+    response = client.post(
+        "/api/v1/schools",
+        json={"name": "Another School", "timezone": "Asia/Kolkata"},
+    )
+
+    assert response.status_code == 403
+    assert "Only a school coordinator" in response.json()["detail"]
+
+
 def test_school_list_returns_only_domain_service_results(
     client, current_user, monkeypatch
 ):
