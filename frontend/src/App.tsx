@@ -5,7 +5,7 @@ import {
   LayoutDashboard, LogOut, Menu, Plus, Search, Send, Settings, ShieldCheck,
   Sparkles, Users, X, Eye, EyeOff,
 } from "lucide-react";
-import { assignmentApi, authApi, classroomApi, notificationApi, schoolApi, type Assignment, type Classroom, type Notification, type School, type User } from "./api";
+import { assignmentApi, authApi, classroomApi, notificationApi, schoolApi, type Assignment, type Classroom, type Notification, type School, type User, type ClassroomStudent } from "./api";
 
 type Role = "coordinator" | "teacher" | "student";
 type Notice = { kind: "success" | "error"; text: string };
@@ -125,7 +125,7 @@ function App() {
             <section className="panel activity-panel"><div className="panel-heading"><div><h3>Recent activity</h3><p>Updates from your classroom.</p></div><span className="live-dot">LIVE</span></div>{notifications.slice(0,4).length ? notifications.slice(0,4).map(n=><div className="activity-row" key={n.id}><div className="activity-icon"><Bell size={15}/></div><div><strong>{n.title}</strong><p>{n.message}</p><small>{new Date(n.created_at).toLocaleString()}</small></div></div>) : <div className="empty-state compact">You're all caught up.<span>New classroom updates will show here.</span></div>}</section></div>
         </>}
         {(page === "Assignments" || page === "My assignments") && <><div className="page-title-row"><div><div className="eyebrow">STAY ON TRACK</div><h1>{page}</h1><p>{role === "teacher" ? "Create, organize and follow assignment progress." : "Everything you need to finish your classroom work."}</p></div>{role === "teacher" && <button className="primary-button" onClick={()=>setShowCreate(true)}><Plus size={17}/> New assignment</button>}</div><section className="panel table-panel"><div className="panel-heading"><div><h3>All assignments</h3><p>{visibleAssignments.length} assignments found</p></div><span className="filter-chip">All statuses <ChevronDown size={14}/></span></div>{visibleAssignments.length ? visibleAssignments.map(a=><AssignmentRow key={a.id} item={a}/>) : <div className="empty-state">No assignments found.</div>}</section></>}
-        {page === "Classrooms" && <><div className="page-title-row"><div><div className="eyebrow">YOUR LEARNING SPACES</div><h1>Classrooms</h1><p>All the classrooms connected to your account.</p></div></div><div className="classroom-grid">{classrooms.map((c,i)=><div className="classroom-card" key={c.id}><div className={`classroom-cover cover-${i%4}`}><GraduationCap size={28}/><span>0{i+1}</span></div><div className="classroom-body"><small>{c.grade_label || "CLASSROOM"}</small><h3>{c.name}</h3><p>Classroom workspace</p></div></div>)}{!classrooms.length && <div className="panel empty-state">No classrooms are linked to your account yet.</div>}</div>{role === "teacher" && <StudentEnrollment classrooms={classrooms} refresh={refresh} notify={setNotice}/>}</>}
+        {page === "Classrooms" && <><div className="page-title-row"><div><div className="eyebrow">YOUR LEARNING SPACES</div><h1>Classrooms</h1><p>All the classrooms connected to your account.</p></div></div><div className="classroom-grid">{classrooms.map((c,i)=><div className="classroom-card" key={c.id}><div className={`classroom-cover cover-${i%4}`}><GraduationCap size={28}/><span>0{i+1}</span></div><div className="classroom-body"><small>{c.grade_label || "CLASSROOM"}</small><h3>{c.name}</h3><p>Classroom workspace</p></div></div>)}{!classrooms.length && <div className="panel empty-state">No classrooms are linked to your account yet.</div>}</div>{role === "teacher" && <><StudentEnrollment classrooms={classrooms} refresh={refresh} notify={setNotice}/><ClassroomRoster classrooms={classrooms}/></>}</>}
         {page === "School setup" && <SchoolSetup user={user} schools={schools} classrooms={classrooms} refresh={refresh} notify={setNotice}/>}
         {page === "Submissions" && <section className="panel"><div className="panel-heading"><div><h3>Submission review</h3><p>Teacher review workspace</p></div></div><div className="empty-state">Your submission review endpoint is ready. We'll connect the detailed review table in the next frontend iteration.</div></section>}
         {page === "Feedback" && <section className="panel"><div className="empty-state">Feedback from your teacher will appear here after a submission is reviewed.</div></section>}
@@ -238,3 +238,25 @@ function AuthScreen({mode,setMode,email,setEmail,password,setPassword,fullName,s
 }
 
 export default App;
+
+function ClassroomRoster({classrooms}:{classrooms:Classroom[]}) {
+  const [classroomId,setClassroomId]=useState(classrooms[0]?.id||"");
+  const [students,setStudents]=useState<ClassroomStudent[]>([]);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  useEffect(()=>{if(!classrooms.some(item=>item.id===classroomId)&&classrooms[0])setClassroomId(classrooms[0].id);},[classrooms,classroomId]);
+  useEffect(()=>{
+    if(!classroomId){setStudents([]);return;}
+    let cancelled=false;
+    setBusy(true);setError("");
+    classroomApi.listStudents(classroomId).then(rows=>{if(!cancelled)setStudents(rows);})
+      .catch(err=>{if(!cancelled)setError(getApiErrorMessage(err,"Could not load this classroom roster."));})
+      .finally(()=>{if(!cancelled)setBusy(false);});
+    return ()=>{cancelled=true;};
+  },[classroomId]);
+  return <section className="panel setup-panel">
+    <div className="panel-heading"><div><h3>Student roster</h3><p>Enrollment and Telegram connection status for your classroom.</p></div><span className="status-pill">{students.length} students</span></div>
+    <label>Classroom<select value={classroomId} onChange={event=>setClassroomId(event.target.value)}><option value="">Select a classroom</option>{classrooms.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+    {busy?<div className="empty-state">Loading students…</div>:error?<div className="notice error">{error}</div>:students.length?<div className="activity-list">{students.map(student=><div className="activity-row" key={student.user_id}><div className="activity-icon"><Users size={15}/></div><div><strong>{student.full_name}</strong><p>{student.email}</p><small>{student.membership_status} · {student.telegram_linked?(student.telegram_username?("Telegram linked · @"+student.telegram_username):"Telegram linked"):"Telegram not linked"}</small></div></div>)}</div>:<div className="empty-state">No students enrolled in this classroom yet.</div>}
+  </section>;
+}
