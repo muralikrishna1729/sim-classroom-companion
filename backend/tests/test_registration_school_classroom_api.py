@@ -198,7 +198,7 @@ def test_coordinator_can_create_classroom(client, current_user, monkeypatch):
         grade_label="Grade 10",
     )
     monkeypatch.setattr(
-        "app.api.classrooms.create_classroom", _async_return(classroom)
+        "app.api.classrooms.create_classroom", _async_return((classroom, "Asia/Kolkata"))
     )
 
     response = client.post(
@@ -216,7 +216,37 @@ def test_coordinator_can_create_classroom(client, current_user, monkeypatch):
         "school_id": str(classroom.school_id),
         "name": "Class 10-A",
         "grade_label": "Grade 10",
+        "school_timezone": "Asia/Kolkata",
     }
+
+
+def test_teacher_classroom_list_includes_school_timezone(
+    client, current_user, monkeypatch
+):
+    authenticate_as(current_user)
+    classroom = SimpleNamespace(
+        id=uuid4(),
+        school_id=uuid4(),
+        name="Class 9-A",
+        grade_label="Grade 9",
+    )
+    monkeypatch.setattr(
+        "app.api.classrooms.list_user_classrooms",
+        _async_return([(classroom, "Asia/Kolkata")]),
+    )
+
+    response = client.get("/api/v1/classrooms")
+
+    assert response.status_code == 200
+    assert response.json() == [
+        {
+            "id": str(classroom.id),
+            "school_id": str(classroom.school_id),
+            "name": "Class 9-A",
+            "grade_label": "Grade 9",
+            "school_timezone": "Asia/Kolkata",
+        }
+    ]
 
 
 def test_classroom_access_rule_violation_is_forbidden(
