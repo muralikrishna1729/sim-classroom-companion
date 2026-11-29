@@ -67,3 +67,23 @@
 .progress-student-name small{display:block;font-size:9px;color:#c17a65;margin-top:3px;white-space:normal}
 .status-pill.blue{background:#edf4ff;color:#5d8bc6}
 @media(max-width:720px){.progress-class-select{width:100%;min-width:0}.page-title-row:has(.progress-class-select){align-items:stretch;flex-direction:column}.progress-counts{gap:9px}}
+
+
+/* Account settings and Telegram linking */
+.settings-panel{padding:20px;margin-bottom:15px}
+.settings-account{display:flex;align-items:center;gap:12px;padding:8px 0 3px}
+.settings-account .avatar{flex:0 0 38px}
+.settings-account strong{display:block;font-size:12px;color:#42445a}
+.settings-account p{font-size:10px;color:#9294a5;margin:4px 0 0}
+.telegram-mark{width:34px;height:34px;border-radius:10px;background:#edf6ff;color:#3198d5;display:grid;place-items:center}
+.telegram-explainer{background:#f8f8ff;border:1px solid #eeedfb;border-radius:10px;padding:14px;margin:13px 0}
+.telegram-explainer strong{font-size:11px;color:#4c4e64}
+.telegram-explainer p{font-size:10px;line-height:1.7;color:#77798d;margin:6px 0 0}
+.telegram-link-result{border:1px solid #dcefe5;background:#f7fcf9;border-radius:10px;padding:13px;margin:13px 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.telegram-link-result>div{flex:1;min-width:180px}
+.telegram-link-result strong,.telegram-link-result small{display:block}
+.telegram-link-result strong{font-size:11px;color:#3e6651}
+.telegram-link-result small{font-size:9px;color:#789184;margin-top:4px}
+.telegram-link-result p{width:100%;font-size:9px;color:#789184;margin:0}
+.telegram-link-result .primary-button{text-decoration:none}
+@media(max-width:720px){.settings-panel{padding:15px}.telegram-link-result{align-items:stretch}.telegram-link-result .primary-button{justify-content:center;width:100%}}
