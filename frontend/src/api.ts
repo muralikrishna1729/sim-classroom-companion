@@ -48,6 +48,7 @@ export const classroomApi = {
   async addTeacher(classroomId: string, userId: string) { return (await api.post(`/classrooms/${classroomId}/teachers`, { user_id: userId })).data; },
   async addTeacherByEmail(classroomId: string, email: string) { return (await api.post(`/classrooms/${classroomId}/teachers/by-email`, { email })).data; },
   async addStudent(classroomId: string, userId: string) { return (await api.post(`/classrooms/${classroomId}/students`, { user_id: userId })).data; },
+  async addStudentByEmail(classroomId: string, email: string) { return (await api.post(`/classrooms/${classroomId}/students/by-email`, { email })).data; },
 };
 
 export const assignmentApi = {
