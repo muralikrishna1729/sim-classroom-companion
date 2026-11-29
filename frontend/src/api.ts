@@ -92,6 +92,14 @@ export const reviewApi = {
   },
 };
 
+export type TelegramLinkResponse = { telegram_link: string; expires_at: string; message: string };
+
+export const telegramApi = {
+  async createLink() {
+    return (await api.post<TelegramLinkResponse>("/telegram/link-token")).data;
+  },
+};
+
 export const notificationApi = {
   async list() { return (await api.get<{ items: Notification[]; unread_count: number }>("/notifications")).data; },
 };
