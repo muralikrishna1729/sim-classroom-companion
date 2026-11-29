@@ -254,6 +254,24 @@ class TelegramIdentity(TimestampMixin, Base):
     telegram_username: Mapped[str | None] = mapped_column(String(64))
 
 
+class TelegramLinkToken(Base):
+    """Single-use, hashed token binding an authenticated user to a Telegram account."""
+
+    __tablename__ = "telegram_link_tokens"
+    __table_args__ = (
+        UniqueConstraint("token_hash", name="uq_telegram_link_tokens_token_hash"),
+        Index("ix_telegram_link_tokens_user_expires", "user_id", "expires_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class Assignment(TimestampMixin, Base):
     __tablename__ = "assignments"
     __table_args__ = (
