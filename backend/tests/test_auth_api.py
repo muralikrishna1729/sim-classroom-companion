@@ -285,6 +285,33 @@ def test_successful_me_request(
 
 
 
+def test_me_includes_roles_from_active_memberships(
+    client,
+    test_user,
+    configure_database,
+    monkeypatch,
+):
+    """The current-user response exposes coordinator and classroom roles."""
+    configure_database(
+        test_user,
+        school_roles=[SchoolRole.COORDINATOR],
+        class_roles=[ClassRole.TEACHER, ClassRole.STUDENT],
+    )
+    monkeypatch.setattr(
+        auth_dependencies,
+        "decode_access_token",
+        lambda token: {"sub": str(test_user.id)},
+    )
+
+    response = client.get(
+        "/api/v1/auth/me",
+        headers={"Authorization": "Bearer valid-test-token"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["roles"] == ["coordinator", "student", "teacher"]
+
+
 def test_inactive_user_with_existing_token_cannot_access_me(
     client,
     test_user,
