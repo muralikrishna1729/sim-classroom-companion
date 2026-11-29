@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: sim-classroom-api
+    runtime: docker
+    plan: free
+    branch: feature/frontend-demo
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_NAME
+        value: SIM Classroom Companion API
+      - key: LOG_LEVEL
+        value: INFO
+      - key: DEFAULT_SCHOOL_TIMEZONE
+        value: Asia/Kolkata
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "30"
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: JWT_SECRET_KEY
+        generateValue: true
