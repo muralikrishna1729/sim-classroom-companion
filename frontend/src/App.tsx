@@ -129,7 +129,7 @@ function App() {
         {page === "Classrooms" && <><div className="page-title-row"><div><div className="eyebrow">YOUR LEARNING SPACES</div><h1>Classrooms</h1><p>All the classrooms connected to your account.</p></div></div><div className="classroom-grid">{classrooms.map((c,i)=><div className="classroom-card" key={c.id}><div className={`classroom-cover cover-${i%4}`}><GraduationCap size={28}/><span>0{i+1}</span></div><div className="classroom-body"><small>{c.grade_label || "CLASSROOM"}</small><h3>{c.name}</h3><p>Classroom workspace</p></div></div>)}{!classrooms.length && <div className="panel empty-state">No classrooms are linked to your account yet.</div>}</div>{role === "teacher" && <><StudentEnrollment classrooms={classrooms} refresh={refresh} notify={setNotice}/><ClassroomRoster classrooms={classrooms}/></>}</>}
         {page === "School setup" && <SchoolSetup user={user} schools={schools} classrooms={classrooms} refresh={refresh} notify={setNotice}/>}
         {page === "Submissions" && <section className="panel"><div className="panel-heading"><div><h3>Submission review</h3><p>Teacher review workspace</p></div></div><div className="empty-state">Your submission review endpoint is ready. We'll connect the detailed review table in the next frontend iteration.</div></section>}
-        {page === "Feedback" && <section className="panel"><div className="empty-state">Feedback from your teacher will appear here after a submission is reviewed.</div></section>}
+        {page === "Feedback" && <StudentFeedbackWorkspace assignments={assignments} refresh={refresh} notify={setNotice}/>}
         {page === "Notifications" && <section className="panel"><div className="panel-heading"><div><h3>Notifications</h3><p>Stay up to date with classroom activity.</p></div></div>{notifications.map(n=><div className="activity-row" key={n.id}><div className="activity-icon"><Bell size={15}/></div><div><strong>{n.title}</strong><p>{n.message}</p><small>{new Date(n.created_at).toLocaleString()}</small></div></div>)}{!notifications.length && <div className="empty-state">No notifications yet.</div>}</section>}
       </div>
       <footer className="footer"><span>© 2026 SIM Classroom Companion</span><span>Made for better learning <span className="footer-heart">✦</span></span></footer>
@@ -143,6 +143,14 @@ function StudentAssignmentWorkspace({assignments,refresh,notify}:{assignments:As
   return <div className="setup-stack">
     <div className="page-title-row"><div><div className="eyebrow">YOUR LEARNING WORKSPACE</div><h1>My assignments</h1><p>Review instructions, update your progress and submit your work.</p></div></div>
     {assignments.length ? assignments.map(item=><StudentAssignmentCard key={item.id} item={item} refresh={refresh} notify={notify}/>) : <section className="panel empty-state"><div className="empty-icon"><ClipboardList size={21}/></div><strong>No assignments yet</strong><span>When your teacher assigns work, it will appear here.</span></section>}
+  </div>;
+}
+
+function StudentFeedbackWorkspace({assignments,refresh,notify}:{assignments:Assignment[];refresh:()=>Promise<void>;notify:(notice:Notice)=>void}) {
+  const reviewed = assignments.filter(item=>["submitted","completed","needs_revision"].includes((item.my_status||"").toLowerCase()));
+  return <div className="setup-stack">
+    <div className="page-title-row"><div><div className="eyebrow">TEACHER REVIEW</div><h1>Feedback</h1><p>Read teacher comments, track each attempt and revise work when requested.</p></div></div>
+    {reviewed.length?reviewed.map(item=><StudentAssignmentCard key={item.id} item={item} refresh={refresh} notify={notify}/>):<section className="panel empty-state"><div className="empty-icon"><BookOpen size={21}/></div><strong>No reviewed submissions yet</strong><span>Once you submit an assignment, its review history and feedback will appear here.</span></section>}
   </div>;
 }
 
