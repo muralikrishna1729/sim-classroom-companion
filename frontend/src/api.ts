@@ -25,7 +25,7 @@ export type Notification = { id: string; title: string; message: string; read_at
 
 export const authApi = {
   async login(email: string, password: string) {
-    const { data } = await api.post<{ access_token: string }>("/auth/login", { email, password });
+    const { data } = await api.post<{ access_token: string }>( "/auth/login", { email, password });
     localStorage.setItem("sim_access_token", data.access_token);
     return data;
   },
@@ -66,6 +66,14 @@ export const assignmentApi = {
   },
   async updateProgress(recipientId: string, status: "acknowledged" | "in_progress" | "blocked") {
     return (await api.patch(`/assignments/recipients/${recipientId}/progress`, { status })).data;
+  },
+  async submit(recipientId: string, textContent: string, file?: File | null) {
+    const form = new FormData();
+    if (textContent.trim()) form.append("text_content", textContent.trim());
+    if (file) form.append("file", file);
+    return (await api.post(`/assignments/recipients/${recipientId}/submissions`, form, {
+      headers: { "Content-Type": "multipart/form-data" },
+    })).data;
   },
 };
 
