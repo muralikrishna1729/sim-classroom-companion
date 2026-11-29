@@ -30,8 +30,17 @@ class TelegramBotClient:
         result = body.get("result")
         return result if isinstance(result, dict) else {}
 
-    async def send_message(self, *, chat_id: int, text: str) -> dict[str, Any]:
-        return await self._post("sendMessage", {"chat_id": chat_id, "text": text})
+    async def send_message(
+        self,
+        *,
+        chat_id: int,
+        text: str,
+        parse_mode: str | None = None,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {"chat_id": chat_id, "text": text}
+        if parse_mode is not None:
+            payload["parse_mode"] = parse_mode
+        return await self._post("sendMessage", payload)
 
     async def get_me(self) -> dict[str, Any]:
         return await self._post("getMe", {})
