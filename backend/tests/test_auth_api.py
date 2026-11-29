@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.api import auth as auth_api
 from app.core.security import hash_password
-from app.db.models import User
+from app.db.models import ClassRole, SchoolRole, User
 from app.db.session import get_db
 from app.dependencies import auth as auth_dependencies
 from app.main import app
@@ -22,21 +22,33 @@ from app.main import app
 class FakeResult:
     """Mimic the SQLAlchemy result used by authentication endpoints."""
 
-    def __init__(self, user):
+    def __init__(self, user, values=None):
         self.user = user
+        self.values = values or []
 
     def scalar_one_or_none(self):
         return self.user
+
+    def scalars(self):
+        return self
+
+    def all(self):
+        return self.values
 
 
 class FakeAsyncSession:
     """Provide a lightweight database substitute for API tests."""
 
-    def __init__(self, user):
+    def __init__(self, user, school_roles=None, class_roles=None):
         self.user = user
+        self.school_roles = school_roles or []
+        self.class_roles = class_roles or []
+        self.calls = 0
 
     async def execute(self, statement):
-        return FakeResult(self.user)
+        self.calls += 1
+        values = self.school_roles if self.calls == 2 else self.class_roles if self.calls == 3 else []
+        return FakeResult(self.user, values)
 
 
 # --------------------------------------------------
@@ -73,9 +85,9 @@ def client():
 def configure_database():
     """Override the database dependency with a fake session."""
 
-    def configure(user):
+    def configure(user, school_roles=None, class_roles=None):
         async def override_get_db():
-            yield FakeAsyncSession(user)
+            yield FakeAsyncSession(user, school_roles, class_roles)
 
         app.dependency_overrides[get_db] = override_get_db
 
@@ -266,6 +278,7 @@ def test_successful_me_request(
     assert data["id"] == str(test_user.id)
     assert data["full_name"] == "Demo Teacher"
     assert data["email"] == "teacher@example.com"
+    assert data["roles"] == []
 
     # Password hashes must never be exposed through the API.
     assert "password_hash" not in data
