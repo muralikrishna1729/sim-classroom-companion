@@ -65,7 +65,7 @@ async def create_classroom(
     school_id: UUID,
     name: str,
     grade_label: str | None = None,
-) -> Classroom:
+) -> tuple[Classroom, str]:
     """Create a classroom within a school managed by the coordinator."""
 
     school = await _require_school_coordinator(
