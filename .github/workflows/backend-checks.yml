@@ -2,11 +2,12 @@ name: Backend checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, development]
     paths:
       - "backend/**"
       - ".github/workflows/backend-checks.yml"
   pull_request:
+    branches: [main, development]
     paths:
       - "backend/**"
       - ".github/workflows/backend-checks.yml"
@@ -33,6 +34,7 @@ jobs:
           --health-retries 10
     env:
       PYTHONPATH: backend
+      APP_ENV: test
       DATABASE_URL: postgresql+asyncpg://classroom_app:classroom_ci_password@localhost:5432/classroom_companion
     steps:
       - name: Check out repository
@@ -47,14 +49,14 @@ jobs:
 
       - name: Install backend dependencies
         run: python -m pip install -r backend/requirements.txt
-      
+
       - name: Apply committed database migrations
         working-directory: backend
-        run: alembic upgrade head
+        run: python -m alembic upgrade head
 
       - name: Check model and database schema are in sync
         working-directory: backend
-        run: alembic check
+        run: python -m alembic check
 
       - name: Run backend tests
         run: python -m pytest backend/tests -q
