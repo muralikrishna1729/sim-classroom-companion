@@ -44,3 +44,26 @@
 .modal label textarea,.modal label select{width:100%;border:1px solid #e8e9f1;border-radius:8px;padding:10px 11px;outline:0;color:#393b50;font-size:11px;background:#fff}
 .modal label textarea{resize:vertical}
 @media(max-width:720px){.teacher-submission-meta{display:grid;gap:6px}.teacher-submission-main{align-items:flex-start}}
+
+
+/* Teacher progress dashboard */
+.progress-class-select{display:grid;gap:6px;min-width:190px;font-size:10px;font-weight:700;color:#77798e}
+.progress-class-select select{height:36px;border:1px solid #e8e9f1;border-radius:8px;padding:0 10px;background:#fff;color:#45475d;font-size:11px}
+.progress-stats{margin-bottom:16px}
+.progress-assignment-list{display:grid;gap:14px}
+.progress-assignment{padding:19px}
+.progress-assignment .panel-heading{margin-bottom:13px}
+.progress-track{height:8px;background:#f0eff7;border-radius:20px;overflow:hidden}
+.progress-track span{display:block;height:100%;background:#6d65d8;border-radius:20px;transition:width .2s ease}
+.progress-counts{display:flex;gap:13px;flex-wrap:wrap;padding:13px 0;border-bottom:1px solid #f0f0f5}
+.progress-counts span{font-size:9px;color:#9294a5;text-transform:capitalize}
+.progress-counts strong{color:#4d4f64;font-size:11px;margin-right:4px}
+.progress-student-list{display:grid}
+.progress-student-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f4f4f7}
+.progress-student-row:last-child{border-bottom:0}
+.progress-student-avatar{width:30px;height:30px;border-radius:9px;background:#efedff;color:#6a62d4;display:grid;place-items:center;font-size:11px;font-weight:800}
+.progress-student-name{min-width:0;flex:1}
+.progress-student-name strong{display:block;font-size:10px;color:#4b4d61}
+.progress-student-name small{display:block;font-size:9px;color:#c17a65;margin-top:3px;white-space:normal}
+.status-pill.blue{background:#edf4ff;color:#5d8bc6}
+@media(max-width:720px){.progress-class-select{width:100%;min-width:0}.page-title-row:has(.progress-class-select){align-items:stretch;flex-direction:column}.progress-counts{gap:9px}}
