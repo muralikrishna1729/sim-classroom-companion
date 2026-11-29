@@ -78,6 +78,7 @@ async def create_assignment_endpoint(
         assignment_id=assignment.id,
         assignment_title=assignment.title,
         due_at=assignment.due_at,
+        timezone_name=assignment.timezone,
     )
 
     return AssignmentResponse(
