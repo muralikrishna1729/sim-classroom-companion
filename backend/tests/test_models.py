@@ -1,3 +1,5 @@
+from sqlalchemy import BigInteger
+
 from app.db.base import Base
 from app.db import models  # noqa: F401 — import registers mapped tables
 
@@ -42,6 +44,11 @@ def test_telegram_identity_is_unique_per_user_and_telegram_account() -> None:
     }
     assert ("telegram_user_id",) in unique_column_sets
     assert ("user_id",) in unique_column_sets
+
+
+def test_telegram_user_id_uses_big_integer_storage() -> None:
+    column = Base.metadata.tables["telegram_identities"].c.telegram_user_id
+    assert isinstance(column.type, BigInteger)
 
 
 def test_submission_requires_text_or_complete_file_metadata() -> None:

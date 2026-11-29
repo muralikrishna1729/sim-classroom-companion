@@ -11,6 +11,7 @@ from enum import Enum
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Boolean,
     CheckConstraint,
     DateTime,
@@ -23,6 +24,7 @@ from sqlalchemy import (
     UniqueConstraint,
     Uuid,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -250,7 +252,10 @@ class TelegramIdentity(TimestampMixin, Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
-    telegram_user_id: Mapped[int] = mapped_column(nullable=False)
+    telegram_user_id: Mapped[int] = mapped_column(
+        BigInteger,
+        nullable=False,
+    )
     telegram_username: Mapped[str | None] = mapped_column(String(64))
 
 
@@ -261,6 +266,17 @@ class TelegramLinkToken(Base):
     __table_args__ = (
         UniqueConstraint("token_hash", name="uq_telegram_link_tokens_token_hash"),
         Index("ix_telegram_link_tokens_user_expires", "user_id", "expires_at"),
+        Index(
+            "uq_telegram_link_tokens_one_open_per_user",
+            "user_id",
+            unique=True,
+            postgresql_where=text(
+                "consumed_at IS NULL AND revoked_at IS NULL"
+            ),
+            sqlite_where=text(
+                "consumed_at IS NULL AND revoked_at IS NULL"
+            ),
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -268,8 +284,10 @@ class TelegramLinkToken(Base):
         Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    encrypted_token: Mapped[str] = mapped_column(String(512), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Assignment(TimestampMixin, Base):

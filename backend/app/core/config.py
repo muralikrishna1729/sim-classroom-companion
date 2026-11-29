@@ -18,7 +18,9 @@ class Settings(BaseSettings):
     groq_api_key: str | None = None
     groq_model: str | None = None
     telegram_bot_token: str | None = None
+    telegram_bot_username: str | None = None
     telegram_webhook_secret: str | None = Field(default=None, min_length=32)
+    telegram_link_token_encryption_key: str | None = None
     default_school_timezone: str = "Asia/Kolkata"
     jwt_secret_key: str | None = Field(default=None, min_length=32)
     access_token_expire_minutes: int = Field(default=30, gt=0, le=1440)
