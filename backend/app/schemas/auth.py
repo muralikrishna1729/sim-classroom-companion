@@ -34,3 +34,4 @@ class UserResponse(BaseModel):
     id: UUID
     full_name: str
     email: str
+    roles: list[Literal["coordinator", "teacher", "student"]] = Field(default_factory=list)
