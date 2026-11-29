@@ -124,7 +124,8 @@ function App() {
           <div className="content-grid"><section className="panel assignments-panel"><div className="panel-heading"><div><h3>{role === "teacher" ? "Recent assignments" : "Up next"}</h3><p>{role === "teacher" ? "Keep an eye on the work in your classrooms." : "Your latest classroom work."}</p></div><button className="text-button" onClick={()=>setPage(role === "teacher" ? "Assignments" : "My assignments")}>View all <ArrowRight size={14}/></button></div>{loading ? <div className="empty-state">Loading your classroom…</div> : visibleAssignments.length ? visibleAssignments.slice(0,4).map(a=><AssignmentRow key={a.id} item={a}/>) : <div className="empty-state"><div className="empty-icon"><ClipboardList size={21}/></div><strong>No assignments yet</strong><span>{role === "teacher" ? "Create your first assignment to get started." : "Your teacher's assignments will appear here."}</span>{role === "teacher" && <button className="primary-button small" onClick={()=>setShowCreate(true)}><Plus size={15}/> Create assignment</button>}</div>}</section>
             <section className="panel activity-panel"><div className="panel-heading"><div><h3>Recent activity</h3><p>Updates from your classroom.</p></div><span className="live-dot">LIVE</span></div>{notifications.slice(0,4).length ? notifications.slice(0,4).map(n=><div className="activity-row" key={n.id}><div className="activity-icon"><Bell size={15}/></div><div><strong>{n.title}</strong><p>{n.message}</p><small>{new Date(n.created_at).toLocaleString()}</small></div></div>) : <div className="empty-state compact">You're all caught up.<span>New classroom updates will show here.</span></div>}</section></div>
         </>}
-        {(page === "Assignments" || page === "My assignments") && <><div className="page-title-row"><div><div className="eyebrow">STAY ON TRACK</div><h1>{page}</h1><p>{role === "teacher" ? "Create, organize and follow assignment progress." : "Everything you need to finish your classroom work."}</p></div>{role === "teacher" && <button className="primary-button" onClick={()=>setShowCreate(true)}><Plus size={17}/> New assignment</button>}</div><section className="panel table-panel"><div className="panel-heading"><div><h3>All assignments</h3><p>{visibleAssignments.length} assignments found</p></div><span className="filter-chip">All statuses <ChevronDown size={14}/></span></div>{visibleAssignments.length ? visibleAssignments.map(a=><AssignmentRow key={a.id} item={a}/>) : <div className="empty-state">No assignments found.</div>}</section></>}
+        {page === "My assignments" && role === "student" && <StudentAssignmentWorkspace assignments={assignments} refresh={refresh} notify={setNotice}/>}
+        {(page === "Assignments" || (page === "My assignments" && role !== "student")) && <><div className="page-title-row"><div><div className="eyebrow">STAY ON TRACK</div><h1>{page}</h1><p>{role === "teacher" ? "Create, organize and follow assignment progress." : "Everything you need to finish your classroom work."}</p></div>{role === "teacher" && <button className="primary-button" onClick={()=>setShowCreate(true)}><Plus size={17}/> New assignment</button>}</div><section className="panel table-panel"><div className="panel-heading"><div><h3>All assignments</h3><p>{visibleAssignments.length} assignments found</p></div><span className="filter-chip">All statuses <ChevronDown size={14}/></span></div>{visibleAssignments.length ? visibleAssignments.map(a=><AssignmentRow key={a.id} item={a}/>) : <div className="empty-state">No assignments found.</div>}</section></>}
         {page === "Classrooms" && <><div className="page-title-row"><div><div className="eyebrow">YOUR LEARNING SPACES</div><h1>Classrooms</h1><p>All the classrooms connected to your account.</p></div></div><div className="classroom-grid">{classrooms.map((c,i)=><div className="classroom-card" key={c.id}><div className={`classroom-cover cover-${i%4}`}><GraduationCap size={28}/><span>0{i+1}</span></div><div className="classroom-body"><small>{c.grade_label || "CLASSROOM"}</small><h3>{c.name}</h3><p>Classroom workspace</p></div></div>)}{!classrooms.length && <div className="panel empty-state">No classrooms are linked to your account yet.</div>}</div>{role === "teacher" && <><StudentEnrollment classrooms={classrooms} refresh={refresh} notify={setNotice}/><ClassroomRoster classrooms={classrooms}/></>}</>}
         {page === "School setup" && <SchoolSetup user={user} schools={schools} classrooms={classrooms} refresh={refresh} notify={setNotice}/>}
         {page === "Submissions" && <section className="panel"><div className="panel-heading"><div><h3>Submission review</h3><p>Teacher review workspace</p></div></div><div className="empty-state">Your submission review endpoint is ready. We'll connect the detailed review table in the next frontend iteration.</div></section>}
@@ -135,6 +136,51 @@ function App() {
     </main>
     {showCreate && <CreateAssignment classrooms={classrooms} close={()=>setShowCreate(false)} created={()=>{setShowCreate(false);setNotice({kind:"success",text:"Assignment created and distributed."});void refresh();}} error={text=>setNotice({kind:"error",text})}/>}
   </div>;
+}
+
+
+function StudentAssignmentWorkspace({assignments,refresh,notify}:{assignments:Assignment[];refresh:()=>Promise<void>;notify:(notice:Notice)=>void}) {
+  return <div className="setup-stack">
+    <div className="page-title-row"><div><div className="eyebrow">YOUR LEARNING WORKSPACE</div><h1>My assignments</h1><p>Review instructions, update your progress and submit your work.</p></div></div>
+    {assignments.length ? assignments.map(item=><StudentAssignmentCard key={item.id} item={item} refresh={refresh} notify={notify}/>) : <section className="panel empty-state"><div className="empty-icon"><ClipboardList size={21}/></div><strong>No assignments yet</strong><span>When your teacher assigns work, it will appear here.</span></section>}
+  </div>;
+}
+
+function StudentAssignmentCard({item,refresh,notify}:{item:Assignment;refresh:()=>Promise<void>;notify:(notice:Notice)=>void}) {
+  const [text,setText]=useState("");
+  const [file,setFile]=useState<File|null>(null);
+  const [busy,setBusy]=useState(false);
+  const status=(item.my_status||"pending").toLowerCase();
+  const canSubmit=["in_progress","needs_revision","blocked"].includes(status);
+  const update=async(next:"acknowledged"|"in_progress")=>{
+    if(!item.recipient_id)return;
+    setBusy(true);
+    try{await assignmentApi.updateProgress(item.recipient_id,next);await refresh();notify({kind:"success",text:next==="acknowledged"?"Assignment acknowledged.":"Assignment marked as in progress."});}
+    catch(error:any){notify({kind:"error",text:getApiErrorMessage(error,"Could not update assignment progress.")});}
+    finally{setBusy(false);}
+  };
+  const submit=async(event:React.FormEvent)=>{
+    event.preventDefault();
+    if(!item.recipient_id||(!text.trim()&&!file)){notify({kind:"error",text:"Add an answer or attach a file before submitting."});return;}
+    setBusy(true);
+    try{await assignmentApi.submit(item.recipient_id,text,file);setText("");setFile(null);await refresh();notify({kind:"success",text:"Your assignment has been submitted."});}
+    catch(error:any){notify({kind:"error",text:getApiErrorMessage(error,"Your submission could not be saved.")});}
+    finally{setBusy(false);}
+  };
+  return <section className="panel setup-panel">
+    <div className="panel-heading"><div><h3>{item.title}</h3><p>{item.due_at?"Due "+new Date(item.due_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:item.timezone})+" ("+item.timezone+")":"No due date"}</p></div><span className={"status-pill "+(["completed","submitted"].includes(status)?"green":status==="blocked"?"red":"amber")}>{status.replace(/_/g," ")}</span></div>
+    <p className="assignment-instructions">{item.instructions}</p>
+    {status==="pending"&&<button className="primary-button" disabled={busy||!item.recipient_id} onClick={()=>void update("acknowledged")}>{busy?"Saving…":"Acknowledge assignment"}</button>}
+    {status==="acknowledged"&&<button className="primary-button" disabled={busy||!item.recipient_id} onClick={()=>void update("in_progress")}>{busy?"Saving…":"Start working"}</button>}
+    {canSubmit&&<form className="student-submission-form" onSubmit={submit}>
+      <label>Your answer<textarea rows={4} value={text} onChange={event=>setText(event.target.value)} placeholder="Write your answer here…"/></label>
+      <label>Attach a file (optional)<input type="file" onChange={event=>setFile(event.target.files?.[0]||null)}/></label>
+      {file&&<small className="setup-hint">Selected: {file.name}</small>}
+      <button className="primary-button" disabled={busy||(!text.trim()&&!file)}>{busy?"Submitting…":status==="needs_revision"?"Submit revised work":"Submit assignment"}</button>
+    </form>}
+    {status==="submitted"&&<p className="setup-hint">Your work has been submitted. Check the Feedback section after your teacher reviews it.</p>}
+    {status==="completed"&&<p className="setup-hint">This assignment has been marked complete. Nice work!</p>}
+  </section>;
 }
 
 
