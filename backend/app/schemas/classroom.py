@@ -64,3 +64,12 @@ class ClassroomMembershipResponse(BaseModel):
     user_id: UUID
     role: str
     status: str
+
+
+class ClassroomStudentResponse(BaseModel):
+    user_id: UUID
+    full_name: str
+    email: str
+    membership_status: str
+    telegram_linked: bool
+    telegram_username: str | None = None
