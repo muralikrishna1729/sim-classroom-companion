@@ -104,11 +104,42 @@ async def add_classroom_member(
     if classroom is None:
         raise ClassroomRuleViolation("Classroom does not exist.")
 
-    await _require_school_coordinator(
-        db,
-        school_id=classroom.school_id,
-        actor_user_id=actor_user_id,
-    )
+    if role == ClassRole.TEACHER:
+        await _require_school_coordinator(
+            db,
+            school_id=classroom.school_id,
+            actor_user_id=actor_user_id,
+        )
+    elif role == ClassRole.STUDENT:
+        coordinator_result = await db.execute(
+            select(SchoolMembership.id)
+            .join(School, School.id == SchoolMembership.school_id)
+            .where(
+                SchoolMembership.user_id == actor_user_id,
+                SchoolMembership.school_id == classroom.school_id,
+                SchoolMembership.role == SchoolRole.COORDINATOR,
+                SchoolMembership.status == MembershipStatus.ACTIVE,
+                School.is_active.is_(True),
+            )
+        )
+        teacher_result = await db.execute(
+            select(ClassMembership.id)
+            .join(Classroom, Classroom.id == ClassMembership.classroom_id)
+            .join(School, School.id == Classroom.school_id)
+            .where(
+                ClassMembership.user_id == actor_user_id,
+                ClassMembership.classroom_id == classroom_id,
+                ClassMembership.role == ClassRole.TEACHER,
+                ClassMembership.status == MembershipStatus.ACTIVE,
+                School.is_active.is_(True),
+            )
+        )
+        if coordinator_result.scalar_one_or_none() is None and teacher_result.scalar_one_or_none() is None:
+            raise ClassroomRuleViolation(
+                "An active classroom teacher or school coordinator membership is required to enroll students."
+            )
+    else:
+        raise ClassroomRuleViolation("Unsupported classroom membership role.")
 
     user_result = await db.execute(
         select(User).where(
