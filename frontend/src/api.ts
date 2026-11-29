@@ -23,6 +23,7 @@ export type Assignment = {
 export type AssignmentHistoryFeedback = { feedback_id: string; author_id: string; author_name: string; feedback_text: string; created_at: string };
 export type AssignmentHistoryAttempt = { submission_id: string; submitted_at: string; text_content: string | null; file_name: string | null; mime_type: string | null; file_size_bytes: number | null; feedback: AssignmentHistoryFeedback[] };
 export type AssignmentHistory = { assignment_id: string; assignment_title: string; assignment_instructions: string; assignment_status: string; due_at: string | null; timezone: string; recipient_id: string; recipient_status: string; blocked_reason: string | null; attempts: AssignmentHistoryAttempt[] };
+export type TeacherAssignmentProgress = { assignment_id: string; assignment_status: string; total_recipients: number; status_counts: Record<string, number>; recipients: { recipient_id: string; student_id: string; student_name: string; status: string; blocked_reason: string | null; acknowledged_at: string | null; submitted_at: string | null; completed_at: string | null }[] };
 export type TeacherSubmission = { submission_id: string; assignment_id: string; assignment_title: string; assignment_instructions: string; due_at: string | null; recipient_id: string; student_id: string; student_name: string; recipient_status: string; submitted_at: string | null; submission_created_at: string; attempt_number: number; total_attempts: number; is_latest_attempt: boolean; text_content: string | null; file_name: string | null; mime_type: string | null; file_size_bytes: number | null };
 export type ClassroomStudent = { user_id: string; full_name: string; email: string; membership_status: string; telegram_linked: boolean; telegram_username?: string | null };
 export type Notification = { id: string; title: string; message: string; read_at?: string | null; created_at: string };
@@ -67,7 +68,7 @@ export const assignmentApi = {
     timezone: string; due_at: string | null;
   }) { return (await api.post("/assignments", payload)).data; },
   async progress(assignmentId: string) {
-    return (await api.get(`/assignments/${assignmentId}/progress`)).data;
+    return (await api.get<TeacherAssignmentProgress>(`/assignments/${assignmentId}/progress`)).data;
   },
   async updateProgress(recipientId: string, status: "acknowledged" | "in_progress" | "blocked") {
     return (await api.patch(`/assignments/recipients/${recipientId}/progress`, { status })).data;
