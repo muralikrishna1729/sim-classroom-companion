@@ -3,9 +3,9 @@ import {
   Activity, ArrowDownRight, ArrowRight, Bell, BookOpen, Building2, CalendarDays, Check,
   CheckCircle2, ChevronDown, CircleHelp, ClipboardList, Clock3, GraduationCap,
   LayoutDashboard, LogOut, Menu, Plus, Search, Send, Settings, ShieldCheck,
-  Sparkles, Users, X, Eye, EyeOff,
+  Sparkles, Users, X, Eye, EyeOff, BarChart3,
 } from "lucide-react";
-import { assignmentApi, authApi, classroomApi, notificationApi, reviewApi, schoolApi, type Assignment, type Classroom, type Notification, type School, type User, type ClassroomStudent, type TeacherSubmission } from "./api";
+import { assignmentApi, authApi, classroomApi, notificationApi, reviewApi, schoolApi, type Assignment, type Classroom, type Notification, type School, type User, type ClassroomStudent, type TeacherSubmission, type TeacherAssignmentProgress } from "./api";
 
 type Role = "coordinator" | "teacher" | "student";
 type Notice = { kind: "success" | "error"; text: string };
@@ -95,7 +95,7 @@ function App() {
   const navItems = role === "coordinator"
     ? [{ label: "Overview", icon: LayoutDashboard }, { label: "Classrooms", icon: Users }, { label: "School setup", icon: Building2 }]
     : role === "teacher"
-      ? [{ label: "Overview", icon: LayoutDashboard }, { label: "Classrooms", icon: Users }, { label: "Assignments", icon: ClipboardList }, { label: "Submissions", icon: BookOpen }]
+      ? [{ label: "Overview", icon: LayoutDashboard }, { label: "Classrooms", icon: Users }, { label: "Assignments", icon: ClipboardList }, { label: "Progress", icon: BarChart3 }, { label: "Submissions", icon: BookOpen }]
       : [{ label: "Overview", icon: LayoutDashboard }, { label: "My assignments", icon: ClipboardList }, { label: "Feedback", icon: BookOpen }];
 
   if (!user) return <AuthScreen mode={authMode} setMode={setAuthMode} email={email} setEmail={setEmail} password={password} setPassword={setPassword} fullName={fullName} setFullName={setFullName} submit={authenticate} loading={loading} notice={notice} />;
@@ -128,7 +128,8 @@ function App() {
         {(page === "Assignments" || (page === "My assignments" && role !== "student")) && <><div className="page-title-row"><div><div className="eyebrow">STAY ON TRACK</div><h1>{page}</h1><p>{role === "teacher" ? "Create, organize and follow assignment progress." : "Everything you need to finish your classroom work."}</p></div>{role === "teacher" && <button className="primary-button" onClick={()=>setShowCreate(true)}><Plus size={17}/> New assignment</button>}</div><section className="panel table-panel"><div className="panel-heading"><div><h3>All assignments</h3><p>{visibleAssignments.length} assignments found</p></div><span className="filter-chip">All statuses <ChevronDown size={14}/></span></div>{visibleAssignments.length ? visibleAssignments.map(a=><AssignmentRow key={a.id} item={a}/>) : <div className="empty-state">No assignments found.</div>}</section></>}
         {page === "Classrooms" && <><div className="page-title-row"><div><div className="eyebrow">YOUR LEARNING SPACES</div><h1>Classrooms</h1><p>All the classrooms connected to your account.</p></div></div><div className="classroom-grid">{classrooms.map((c,i)=><div className="classroom-card" key={c.id}><div className={`classroom-cover cover-${i%4}`}><GraduationCap size={28}/><span>0{i+1}</span></div><div className="classroom-body"><small>{c.grade_label || "CLASSROOM"}</small><h3>{c.name}</h3><p>Classroom workspace</p></div></div>)}{!classrooms.length && <div className="panel empty-state">No classrooms are linked to your account yet.</div>}</div>{role === "teacher" && <><StudentEnrollment classrooms={classrooms} refresh={refresh} notify={setNotice}/><ClassroomRoster classrooms={classrooms}/></>}</>}
         {page === "School setup" && <SchoolSetup user={user} schools={schools} classrooms={classrooms} refresh={refresh} notify={setNotice}/>}
-        {page === "Submissions" && <TeacherSubmissionWorkspace classrooms={classrooms} refresh={refresh} notify={setNotice}/>}
+        {page === "Progress" && role === "teacher" && <TeacherProgressDashboard classrooms={classrooms} assignments={assignments} />}
+         {page === "Submissions" && <TeacherSubmissionWorkspace classrooms={classrooms} refresh={refresh} notify={setNotice}/>}
         {page === "Feedback" && <StudentFeedbackWorkspace assignments={assignments} refresh={refresh} notify={setNotice}/>}
         {page === "Notifications" && <section className="panel"><div className="panel-heading"><div><h3>Notifications</h3><p>Stay up to date with classroom activity.</p></div></div>{notifications.map(n=><div className="activity-row" key={n.id}><div className="activity-icon"><Bell size={15}/></div><div><strong>{n.title}</strong><p>{n.message}</p><small>{new Date(n.created_at).toLocaleString()}</small></div></div>)}{!notifications.length && <div className="empty-state">No notifications yet.</div>}</section>}
       </div>
@@ -138,6 +139,49 @@ function App() {
   </div>;
 }
 
+
+
+function TeacherProgressDashboard({classrooms,assignments}:{classrooms:Classroom[];assignments:Assignment[]}) {
+  const [classroomId,setClassroomId]=useState(classrooms[0]?.id||"");
+  const [progressRows,setProgressRows]=useState<{assignment:Assignment;progress:TeacherAssignmentProgress}[]>([]);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  useEffect(()=>{if(!classroomId&&classrooms.length)setClassroomId(classrooms[0].id);},[classrooms,classroomId]);
+  const classroomAssignments=useMemo(()=>assignments.filter(a=>a.classroom_id===classroomId),[assignments,classroomId]);
+  useEffect(()=>{
+    let cancelled=false;
+    if(!classroomId||!classroomAssignments.length){setProgressRows([]);setBusy(false);setError("");return;}
+    setBusy(true);setError("");
+    Promise.all(classroomAssignments.map(async assignment=>({assignment,progress:await assignmentApi.progress(assignment.id)})))
+      .then(rows=>{if(!cancelled)setProgressRows(rows);})
+      .catch(err=>{if(!cancelled){setProgressRows([]);setError(getApiErrorMessage(err,"Could not load assignment progress."));}})
+      .finally(()=>{if(!cancelled)setBusy(false);});
+    return ()=>{cancelled=true;};
+  },[classroomId,classroomAssignments]);
+  const totals=progressRows.reduce((acc,row)=>{for(const [status,count] of Object.entries(row.progress.status_counts))acc[status]=(acc[status]||0)+count;return acc;},{ } as Record<string,number>);
+  const totalStudents=progressRows.reduce((sum,row)=>sum+row.progress.total_recipients,0);
+  const blocked=totals.blocked||0;
+  const needsReview=(totals.submitted||0)+(totals.needs_revision||0);
+  const completed=totals.completed||0;
+  return <>
+    <div className="page-title-row"><div><div className="eyebrow">CLASSROOM INSIGHTS</div><h1>Student progress</h1><p>See how learners are moving through each assignment.</p></div><label className="progress-class-select">Classroom<select value={classroomId} onChange={e=>setClassroomId(e.target.value)}><option value="">Select classroom</option>{classrooms.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label></div>
+    {error&&<div className="notice error">{error}</div>}
+    {busy?<section className="panel empty-state">Loading student progress…</section>:!classroomId?<section className="panel empty-state">No classroom is available for this account.</section>:!classroomAssignments.length?<section className="panel empty-state"><strong>No assignments in this classroom yet</strong><span>Create an assignment to start tracking student progress.</span></section>:<>
+      <div className="stats-grid progress-stats">
+        <div className="stat-card"><div className="stat-top"><span>Assigned learner slots</span><div className="stat-icon violet"><Users size={18}/></div></div><strong>{totalStudents}</strong><small>Across {progressRows.length} assignments</small></div>
+        <div className="stat-card"><div className="stat-top"><span>Completed</span><div className="stat-icon green"><CheckCircle2 size={18}/></div></div><strong>{completed}</strong><small>Marked complete by teacher</small></div>
+        <div className="stat-card"><div className="stat-top"><span>Awaiting review</span><div className="stat-icon blue"><BookOpen size={18}/></div></div><strong>{needsReview}</strong><small>Submitted or revision requested</small></div>
+        <div className="stat-card"><div className="stat-top"><span>Blocked</span><div className="stat-icon amber"><Activity size={18}/></div></div><strong>{blocked}</strong><small>Learners who reported a blocker</small></div>
+      </div>
+      <div className="progress-assignment-list">{progressRows.map(({assignment,progress})=><section className="panel progress-assignment" key={assignment.id}>
+        <div className="panel-heading"><div><h3>{assignment.title}</h3><p>{progress.total_recipients} assigned learner{progress.total_recipients===1?"":"s"}</p></div><span className="status-pill green">{progress.status_counts.completed||0} completed</span></div>
+        <div className="progress-track"><span style={{width:`${progress.total_recipients?((progress.status_counts.completed||0)/progress.total_recipients)*100:0}%`}}/></div>
+        <div className="progress-counts">{["pending","acknowledged","in_progress","blocked","submitted","needs_revision","completed"].map(status=><span key={status}><strong>{progress.status_counts[status]||0}</strong>{status.replace("_"," ")}</span>)}</div>
+        <div className="progress-student-list">{progress.recipients.map(student=><div className="progress-student-row" key={student.recipient_id}><div className="progress-student-avatar">{student.student_name.slice(0,1).toUpperCase()}</div><div className="progress-student-name"><strong>{student.student_name}</strong>{student.blocked_reason&&<small>Blocker: {student.blocked_reason}</small>}</div><span className={`status-pill ${student.status==="completed"?"green":student.status==="blocked"||student.status==="needs_revision"?"red":student.status==="submitted"?"amber":"blue"}`}>{student.status.replace("_"," ")}</span></div>)}</div>
+      </section>)}</div>
+    </>}
+  </>;
+}
 
 function TeacherSubmissionWorkspace({classrooms,refresh,notify}:{classrooms:Classroom[];refresh:()=>Promise<void>;notify:(notice:Notice)=>void}) {
   const [classroomId,setClassroomId]=useState(classrooms[0]?.id||"");
