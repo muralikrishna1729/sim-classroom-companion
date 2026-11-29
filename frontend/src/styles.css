@@ -12,3 +12,18 @@
 .setup-hint{font-size:10px;color:#8e90a2;margin:10px 0 0}
 .setup-panel .panel-heading{margin-bottom:10px}
 @media(max-width:720px){.setup-panel{padding:15px}.setup-panel form{grid-template-columns:1fr}.setup-panel form .primary-button{width:100%}}
+
+/* Student assessment and feedback history */
+.student-submission-form{display:grid;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid #f0f0f6}
+.student-submission-form label{display:grid;gap:7px;font-size:10px;color:#66687c;font-weight:700}
+.student-submission-form textarea,.student-submission-form input{width:100%;border:1px solid #e8e9f1;border-radius:8px;padding:10px 11px;outline:0;color:#393b50;font-size:11px;background:#fff}
+.student-submission-form textarea{resize:vertical}
+.student-history{margin-top:18px;padding-top:15px;border-top:1px solid #f0f0f6}
+.submission-attempt{padding:13px 0;border-top:1px solid #f0f0f6}
+.attempt-heading{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.attempt-heading strong{font-size:11px;color:#4b4d61}
+.attempt-heading small,.student-feedback-note small{font-size:9px;color:#999bad}
+.submission-attempt>p{font-size:10px;line-height:1.7;color:#74768b;white-space:pre-wrap}
+.student-feedback-note{background:#f7f7ff;border:1px solid #ecebff;border-radius:9px;padding:11px;margin-top:10px}
+.student-feedback-note strong{font-size:10px;color:#5d58b8}
+.student-feedback-note p{font-size:10px;line-height:1.6;color:#676981;margin:5px 0}
