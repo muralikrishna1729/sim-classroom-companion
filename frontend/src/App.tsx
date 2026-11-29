@@ -5,7 +5,7 @@ import {
   LayoutDashboard, LogOut, Menu, Plus, Search, Send, Settings, ShieldCheck,
   Sparkles, Users, X, Eye, EyeOff,
 } from "lucide-react";
-import { assignmentApi, authApi, classroomApi, notificationApi, schoolApi, type Assignment, type Classroom, type Notification, type School, type User, type ClassroomStudent } from "./api";
+import { assignmentApi, authApi, classroomApi, notificationApi, reviewApi, schoolApi, type Assignment, type Classroom, type Notification, type School, type User, type ClassroomStudent, type TeacherSubmission } from "./api";
 
 type Role = "coordinator" | "teacher" | "student";
 type Notice = { kind: "success" | "error"; text: string };
@@ -128,7 +128,7 @@ function App() {
         {(page === "Assignments" || (page === "My assignments" && role !== "student")) && <><div className="page-title-row"><div><div className="eyebrow">STAY ON TRACK</div><h1>{page}</h1><p>{role === "teacher" ? "Create, organize and follow assignment progress." : "Everything you need to finish your classroom work."}</p></div>{role === "teacher" && <button className="primary-button" onClick={()=>setShowCreate(true)}><Plus size={17}/> New assignment</button>}</div><section className="panel table-panel"><div className="panel-heading"><div><h3>All assignments</h3><p>{visibleAssignments.length} assignments found</p></div><span className="filter-chip">All statuses <ChevronDown size={14}/></span></div>{visibleAssignments.length ? visibleAssignments.map(a=><AssignmentRow key={a.id} item={a}/>) : <div className="empty-state">No assignments found.</div>}</section></>}
         {page === "Classrooms" && <><div className="page-title-row"><div><div className="eyebrow">YOUR LEARNING SPACES</div><h1>Classrooms</h1><p>All the classrooms connected to your account.</p></div></div><div className="classroom-grid">{classrooms.map((c,i)=><div className="classroom-card" key={c.id}><div className={`classroom-cover cover-${i%4}`}><GraduationCap size={28}/><span>0{i+1}</span></div><div className="classroom-body"><small>{c.grade_label || "CLASSROOM"}</small><h3>{c.name}</h3><p>Classroom workspace</p></div></div>)}{!classrooms.length && <div className="panel empty-state">No classrooms are linked to your account yet.</div>}</div>{role === "teacher" && <><StudentEnrollment classrooms={classrooms} refresh={refresh} notify={setNotice}/><ClassroomRoster classrooms={classrooms}/></>}</>}
         {page === "School setup" && <SchoolSetup user={user} schools={schools} classrooms={classrooms} refresh={refresh} notify={setNotice}/>}
-        {page === "Submissions" && <section className="panel"><div className="panel-heading"><div><h3>Submission review</h3><p>Teacher review workspace</p></div></div><div className="empty-state">Your submission review endpoint is ready. We'll connect the detailed review table in the next frontend iteration.</div></section>}
+        {page === "Submissions" && <TeacherSubmissionWorkspace classrooms={classrooms} refresh={refresh} notify={setNotice}/>}
         {page === "Feedback" && <StudentFeedbackWorkspace assignments={assignments} refresh={refresh} notify={setNotice}/>}
         {page === "Notifications" && <section className="panel"><div className="panel-heading"><div><h3>Notifications</h3><p>Stay up to date with classroom activity.</p></div></div>{notifications.map(n=><div className="activity-row" key={n.id}><div className="activity-icon"><Bell size={15}/></div><div><strong>{n.title}</strong><p>{n.message}</p><small>{new Date(n.created_at).toLocaleString()}</small></div></div>)}{!notifications.length && <div className="empty-state">No notifications yet.</div>}</section>}
       </div>
@@ -139,6 +139,52 @@ function App() {
 }
 
 
+function TeacherSubmissionWorkspace({classrooms,refresh,notify}:{classrooms:Classroom[];refresh:()=>Promise<void>;notify:(notice:Notice)=>void}) {
+  const [classroomId,setClassroomId]=useState(classrooms[0]?.id||"");
+  const [submissions,setSubmissions]=useState<TeacherSubmission[]>([]);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [selected,setSelected]=useState<TeacherSubmission|null>(null);
+  const [feedback,setFeedback]=useState("");
+  const [decision,setDecision]=useState<"completed"|"needs_revision">("completed");
+  const [saving,setSaving]=useState(false);
+  useEffect(()=>{if(!classrooms.some(room=>room.id===classroomId)&&classrooms[0])setClassroomId(classrooms[0].id);},[classrooms,classroomId]);
+  useEffect(()=>{if(!classroomId){setSubmissions([]);return;}let cancelled=false;setBusy(true);setError("");
+    classroomApi.listSubmissions(classroomId).then(rows=>{if(!cancelled)setSubmissions(rows);})
+      .catch(err=>{if(!cancelled){setSubmissions([]);setError(getApiErrorMessage(err,"Could not load classroom submissions."));}})
+      .finally(()=>{if(!cancelled)setBusy(false);});return ()=>{cancelled=true;};
+  },[classroomId]);
+  const startReview=(item:TeacherSubmission)=>{setSelected(item);setFeedback("");setDecision("completed");};
+  const submitReview=async(event:React.FormEvent)=>{event.preventDefault();if(!selected||!feedback.trim())return;setSaving(true);
+    try{await reviewApi.review(selected.submission_id,feedback.trim(),decision);setSelected(null);setFeedback("");
+      const rows=await classroomApi.listSubmissions(classroomId);setSubmissions(rows);await refresh();
+      notify({kind:"success",text:decision==="completed"?"Submission approved and marked complete.":"Revision requested. The student has been notified."});
+    }catch(err:any){notify({kind:"error",text:getApiErrorMessage(err,"The review could not be saved.")});}finally{setSaving(false);}
+  };
+  const pending=submissions.filter(item=>item.is_latest_attempt&&item.recipient_status==="submitted").length;
+  return <div className="setup-stack">
+    <div className="page-title-row"><div><div className="eyebrow">TEACHER WORKSPACE</div><h1>Submission review</h1><p>Review student work, leave feedback and decide whether it is complete or needs revision.</p></div><span className="status-pill amber">{pending} awaiting review</span></div>
+    <section className="panel setup-panel"><div className="panel-heading"><div><h3>Classroom submissions</h3><p>Submissions for classrooms where you have active teacher access.</p></div></div>
+      <label>Classroom<select value={classroomId} onChange={event=>setClassroomId(event.target.value)}><option value="">Select a classroom</option>{classrooms.map(room=><option key={room.id} value={room.id}>{room.name}</option>)}</select></label>
+      {busy?<div className="empty-state">Loading submissions…</div>:error?<div className="notice error">{error}</div>:!submissions.length?<div className="empty-state"><div className="empty-icon"><BookOpen size={21}/></div><strong>No submissions yet</strong><span>Student work will appear here after it is submitted.</span></div>:
+        <div className="teacher-submission-list">{submissions.map(item=><article className="teacher-submission-row" key={item.submission_id}>
+          <div className="teacher-submission-main"><div><strong>{item.student_name}</strong><small>{item.assignment_title}</small></div><span className={"status-pill "+(item.recipient_status==="completed"?"green":item.recipient_status==="needs_revision"?"red":"amber")}>{item.recipient_status.replace(/_/g," ")}</span></div>
+          <p>{item.text_content?item.text_content.slice(0,180)+(item.text_content.length>180?"…":""):"File submission"}</p>
+          <div className="teacher-submission-meta"><span>Attempt {item.attempt_number} of {item.total_attempts}</span><span>{new Date(item.submission_created_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})}</span>{item.file_name&&<span>{item.file_name}</span>}</div>
+          {item.is_latest_attempt&&item.recipient_status==="submitted"&&<button className="primary-button small" onClick={()=>startReview(item)}>Review latest submission</button>}
+          {!item.is_latest_attempt&&<small className="setup-hint">Previous attempt — review the latest attempt instead.</small>}
+        </article>)}</div>}
+    </section>
+    {selected&&<div className="modal-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget&&!saving)setSelected(null);}}><form className="modal" onSubmit={submitReview}>
+      <div className="modal-head"><div><div className="eyebrow">ASSESS STUDENT WORK</div><h2>{selected.student_name}</h2><p>{selected.assignment_title} · Attempt {selected.attempt_number}</p></div><button type="button" className="icon-button" disabled={saving} onClick={()=>setSelected(null)}><X size={19}/></button></div>
+      <div className="review-instructions"><strong>Assignment instructions</strong><p>{selected.assignment_instructions}</p></div>
+      <div className="review-answer"><strong>Student response</strong><p>{selected.text_content||"No written response was included."}</p>{selected.file_name&&<small>Attached file: {selected.file_name} · {selected.mime_type||"file"} · {selected.file_size_bytes?Math.ceil(selected.file_size_bytes/1024)+" KB":"size unavailable"}</small>}</div>
+      <label>Teacher feedback<textarea required minLength={1} maxLength={5000} rows={5} value={feedback} onChange={event=>setFeedback(event.target.value)} placeholder="Explain what went well and what the student should improve…"/></label>
+      <label>Review decision<select value={decision} onChange={event=>setDecision(event.target.value as "completed"|"needs_revision")}><option value="completed">Approve — mark completed</option><option value="needs_revision">Request revision</option></select></label>
+      <div className="modal-actions"><button type="button" className="secondary-button" disabled={saving} onClick={()=>setSelected(null)}>Cancel</button><button className="primary-button" disabled={saving||!feedback.trim()}>{saving?"Saving review…":"Submit review"}</button></div>
+    </form></div>}
+  </div>;
+}
 function StudentAssignmentWorkspace({assignments,refresh,notify}:{assignments:Assignment[];refresh:()=>Promise<void>;notify:(notice:Notice)=>void}) {
   return <div className="setup-stack">
     <div className="page-title-row"><div><div className="eyebrow">YOUR LEARNING WORKSPACE</div><h1>My assignments</h1><p>Review instructions, update your progress and submit your work.</p></div></div>
