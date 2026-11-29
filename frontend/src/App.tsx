@@ -5,7 +5,7 @@ import {
   LayoutDashboard, LogOut, Menu, Plus, Search, Send, Settings, ShieldCheck,
   Sparkles, Users, X, Eye, EyeOff, BarChart3,
 } from "lucide-react";
-import { assignmentApi, authApi, classroomApi, notificationApi, reviewApi, schoolApi, type Assignment, type Classroom, type Notification, type School, type User, type ClassroomStudent, type TeacherSubmission, type TeacherAssignmentProgress } from "./api";
+import { assignmentApi, authApi, classroomApi, notificationApi, reviewApi, schoolApi, telegramApi, type Assignment, type Classroom, type Notification, type School, type User, type ClassroomStudent, type TeacherSubmission, type TeacherAssignmentProgress } from "./api";
 
 type Role = "coordinator" | "teacher" | "student";
 type Notice = { kind: "success" | "error"; text: string };
@@ -110,7 +110,7 @@ function App() {
       <div className="role-switch">{(user.roles.length ? user.roles : ["coordinator"] as Role[]).map(availableRole => <button key={availableRole} className={role === availableRole ? "active" : ""} onClick={() => {setRole(availableRole);setPage("Overview");}}>{availableRole.charAt(0).toUpperCase() + availableRole.slice(1)}</button>)}</div>
       <div className="nav-caption">MENU</div>
       <nav>{navItems.map(item => <button key={item.label} className={`nav-item ${page === item.label ? "selected" : ""}`} onClick={() => {setPage(item.label);setMobileNav(false);}}><item.icon size={18}/><span>{item.label}</span>{item.label === "Submissions" && <span className="nav-count">{assignments.length}</span>}</button>)}</nav>
-      <div className="sidebar-bottom"><div className="help-card"><div className="help-icon"><CircleHelp size={18}/></div><strong>Need a hand?</strong><p>Find your way around the classroom.</p><button onClick={() => setNotice({kind:"success",text:"Help center is coming soon."})}>Visit help center <ArrowRight size={13}/></button></div><button className="nav-item"><Settings size={18}/><span>Settings</span></button><div className="profile-row"><div className="avatar">{user.full_name.slice(0,1).toUpperCase()}</div><div className="profile-meta"><strong>{user.full_name}</strong><small>{user.email}</small></div><button className="icon-button" title="Sign out" onClick={signOut}><LogOut size={17}/></button></div></div>
+      <div className="sidebar-bottom"><div className="help-card"><div className="help-icon"><CircleHelp size={18}/></div><strong>Need a hand?</strong><p>Find your way around the classroom.</p><button onClick={() => setNotice({kind:"success",text:"Help center is coming soon."})}>Visit help center <ArrowRight size={13}/></button></div><button className={`nav-item ${page === "Settings" ? "selected" : ""}`} onClick={() => {setPage("Settings");setMobileNav(false);}}><Settings size={18}/><span>Settings</span></button><div className="profile-row"><div className="avatar">{user.full_name.slice(0,1).toUpperCase()}</div><div className="profile-meta"><strong>{user.full_name}</strong><small>{user.email}</small></div><button className="icon-button" title="Sign out" onClick={signOut}><LogOut size={17}/></button></div></div>
     </aside>
     {mobileNav && <button className="scrim" onClick={() => setMobileNav(false)} aria-label="Close menu"/>}
     <main className="main-area">
@@ -132,6 +132,7 @@ function App() {
          {page === "Submissions" && <TeacherSubmissionWorkspace classrooms={classrooms} refresh={refresh} notify={setNotice}/>}
         {page === "Feedback" && <StudentFeedbackWorkspace assignments={assignments} refresh={refresh} notify={setNotice}/>}
         {page === "Notifications" && <section className="panel"><div className="panel-heading"><div><h3>Notifications</h3><p>Stay up to date with classroom activity.</p></div></div>{notifications.map(n=><div className="activity-row" key={n.id}><div className="activity-icon"><Bell size={15}/></div><div><strong>{n.title}</strong><p>{n.message}</p><small>{new Date(n.created_at).toLocaleString()}</small></div></div>)}{!notifications.length && <div className="empty-state">No notifications yet.</div>}</section>}
+        {page === "Settings" && <AccountSettings user={user} role={role}/> }
       </div>
       <footer className="footer"><span>© 2026 SIM Classroom Companion</span><span>Made for better learning <span className="footer-heart">✦</span></span></footer>
     </main>
@@ -423,4 +424,44 @@ function ClassroomRoster({classrooms}:{classrooms:Classroom[]}) {
     <label>Classroom<select value={classroomId} onChange={event=>setClassroomId(event.target.value)}><option value="">Select a classroom</option>{classrooms.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
     {busy?<div className="empty-state">Loading students…</div>:error?<div className="notice error">{error}</div>:students.length?<div className="activity-list">{students.map(student=><div className="activity-row" key={student.user_id}><div className="activity-icon"><Users size={15}/></div><div><strong>{student.full_name}</strong><p>{student.email}</p><small>{student.membership_status} · {student.telegram_linked?(student.telegram_username?("Telegram linked · @"+student.telegram_username):"Telegram linked"):"Telegram not linked"}</small></div></div>)}</div>:<div className="empty-state">No students enrolled in this classroom yet.</div>}
   </section>;
+}
+
+
+function AccountSettings({user,role}:{user:User;role:Role}) {
+  const [telegramLink,setTelegramLink]=useState("");
+  const [expiresAt,setExpiresAt]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [alreadyLinked,setAlreadyLinked]=useState(false);
+
+  const createLink=async()=>{
+    setBusy(true);setError("");setAlreadyLinked(false);
+    try {
+      const result=await telegramApi.createLink();
+      setTelegramLink(result.telegram_link);
+      setExpiresAt(result.expires_at);
+    } catch (err:any) {
+      setTelegramLink("");setExpiresAt("");
+      if(err?.response?.status===409){setAlreadyLinked(true);setError("This SIM account is already linked to a Telegram account.");}
+      else setError(getApiErrorMessage(err,"We couldn't create your Telegram link. Please try again."));
+    } finally {setBusy(false);}
+  };
+
+  const expired=expiresAt ? new Date(expiresAt).getTime()<=Date.now() : false;
+  return <>
+    <div className="page-title-row"><div><div className="eyebrow">YOUR ACCOUNT</div><h1>Settings</h1><p>Manage your profile and personal notification connections.</p></div></div>
+    <section className="panel settings-panel">
+      <div className="panel-heading"><div><h3>Account details</h3><p>Your signed-in SIM Classroom Companion account.</p></div><span className="status-pill">{role}</span></div>
+      <div className="settings-account"><div className="avatar">{user.full_name.slice(0,1).toUpperCase()}</div><div><strong>{user.full_name}</strong><p>{user.email}</p></div></div>
+    </section>
+    <section className="panel settings-panel telegram-settings-panel">
+      <div className="panel-heading"><div><h3>Telegram notifications</h3><p>Connect your personal Telegram account to receive individual classroom notifications.</p></div><span className="telegram-mark"><Send size={17}/></span></div>
+      <div className="telegram-explainer"><strong>Connect your Telegram account securely</strong><p>Generate a personal, single-use link, open it in Telegram, and press <b>Start</b>. The link expires after 10 minutes. Never share it with anyone else.</p></div>
+      {error && <div className={alreadyLinked?"notice success":"notice error"}>{error}</div>}
+      {telegramLink && !expired && <div className="telegram-link-result"><div><strong>Your personal Telegram link is ready</strong><small>Expires {new Date(expiresAt).toLocaleString()}</small></div><a className="primary-button" href={telegramLink} target="_blank" rel="noreferrer">Open Telegram <ArrowRight size={15}/></a><p>After Telegram confirms the connection, you can close this page.</p></div>}
+      {telegramLink && expired && <div className="notice error">This link has expired. Generate a new one to continue.</div>}
+      <button className="primary-button" onClick={createLink} disabled={busy || alreadyLinked}>{busy?"Generating link…":telegramLink&&!expired?"Generate link again":"Connect Telegram"} <ArrowRight size={15}/></button>
+      <p className="setup-hint">If your account is already connected, the server will tell you and won't create another link.</p>
+    </section>
+  </>;
 }
