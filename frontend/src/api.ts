@@ -25,7 +25,7 @@ export type Notification = { id: string; title: string; message: string; read_at
 
 export const authApi = {
   async login(email: string, password: string) {
-    const { data } = await api.post<{ access_token: string }>( "/auth/login", { email, password });
+    const { data } = await api.post<{ access_token: string }>("/auth/login", { email, password });
     localStorage.setItem("sim_access_token", data.access_token);
     return data;
   },
