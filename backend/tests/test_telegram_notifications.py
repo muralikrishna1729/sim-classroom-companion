@@ -59,12 +59,15 @@ async def test_assignment_notice_sends_only_to_linked_telegram_users(monkeypatch
         assignment_id=assignment_id,
         assignment_title="Algebra practice",
         due_at=due_at,
+        timezone_name="Asia/Kolkata",
     )
 
     assert session.executed is True
     assert [chat_id for chat_id, _ in sent] == recipients
     assert all("Algebra practice" in text for _, text in sent)
-    assert all(due_at.isoformat() in text for _, text in sent)
+    assert all("05 December 2026, 05:30 PM" in text for _, text in sent)
+    assert all("(Asia/Kolkata)" in text for _, text in sent)
+    assert all("<b>Algebra practice</b>" in text for _, text in sent)
 
 
 @pytest.mark.asyncio
@@ -91,6 +94,7 @@ async def test_assignment_notice_continues_after_one_telegram_delivery_fails(mon
         assignment_id=uuid4(),
         assignment_title="Science worksheet",
         due_at=None,
+        timezone_name="Asia/Kolkata",
     )
 
     assert attempted == [111, 222]
