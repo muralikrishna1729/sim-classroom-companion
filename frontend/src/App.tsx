@@ -144,7 +144,7 @@ function SchoolSetup({user,schools,classrooms,refresh,notify}:{user:User;schools
   const [grade,setGrade]=useState("");
   const [selectedSchool,setSelectedSchool]=useState(schools[0]?.id||"");
   const [selectedClass,setSelectedClass]=useState(classrooms[0]?.id||"");
-  const [studentId,setStudentId]=useState("");
+  const [studentEmail,setStudentEmail]=useState("");
   const [teacherEmail,setTeacherEmail]=useState("");
   const [busy,setBusy]=useState(false);
   useEffect(()=>{if(!selectedSchool&&schools[0])setSelectedSchool(schools[0].id);},[schools,selectedSchool]);
@@ -180,10 +180,10 @@ function SchoolSetup({user,schools,classrooms,refresh,notify}:{user:User;schools
       <button className="primary-button" disabled={busy||!selectedClass||!teacherEmail.trim()} onClick={()=>void run(()=>classroomApi.addTeacherByEmail(selectedClass,teacherEmail.trim()),"Teacher assigned to the classroom successfully.")}><Users size={15}/> Assign teacher</button>
       <p className="setup-hint">The teacher must create an account before you can assign them. This does not create a new login or change their password.</p>
     </section>
-    <section className="panel setup-panel"><div className="panel-heading"><div><h3>4. Add a student</h3><p>Students must register first. Use their account ID from the user record for now.</p></div></div>
+    <section className="panel setup-panel"><div className="panel-heading"><div><h3>4. Enroll a student</h3><p>Enter the email address the student used to register.</p></div></div>
       <label>Classroom<select value={selectedClass} onChange={e=>setSelectedClass(e.target.value)}><option value="">Select a classroom</option>{classrooms.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-      <label>Student user ID<input value={studentId} onChange={e=>setStudentId(e.target.value)} placeholder="Paste the student's UUID"/></label>
-      <button className="primary-button" disabled={busy||!selectedClass||!studentId.trim()} onClick={()=>void run(()=>classroomApi.addStudent(selectedClass,studentId.trim()),"Student added to the classroom.")}><Users size={15}/> Add student</button>
+      <label>Student email<input type="email" required value={studentEmail} onChange={e=>setStudentEmail(e.target.value)} placeholder="student@school.com"/></label>
+      <button className="primary-button" disabled={busy||!selectedClass||!studentEmail.trim()} onClick={()=>void run(()=>classroomApi.addStudentByEmail(selectedClass,studentEmail.trim()),"Student enrolled in the classroom.")}><Users size={15}/> Enroll student</button>
     </section>
   </div>;
 }
