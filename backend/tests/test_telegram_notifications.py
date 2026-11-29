@@ -42,7 +42,7 @@ async def test_assignment_notice_sends_only_to_linked_telegram_users(monkeypatch
     session = FakeSession(recipients)
     sent = []
 
-    async def fake_send_message(self, *, chat_id: int, text: str):
+    async def fake_send_message(self, *, chat_id: int, text: str, parse_mode: str | None = None):
         sent.append((chat_id, text))
         return {}
 
@@ -68,6 +68,7 @@ async def test_assignment_notice_sends_only_to_linked_telegram_users(monkeypatch
     assert all("05 December 2026, 05:30 PM" in text for _, text in sent)
     assert all("(Asia/Kolkata)" in text for _, text in sent)
     assert all("<b>Algebra practice</b>" in text for _, text in sent)
+    assert all("What to do next" in text for _, text in sent)
 
 
 @pytest.mark.asyncio
@@ -111,6 +112,7 @@ async def test_assignment_notice_is_skipped_when_bot_is_not_configured(monkeypat
         assignment_id=uuid4(),
         assignment_title="Reading",
         due_at=None,
+        timezone_name="Asia/Kolkata",
     )
 
     assert session.executed is False
