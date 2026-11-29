@@ -34,6 +34,17 @@ class FakeSession:
         pass
 
 
+@pytest.fixture(autouse=True)
+def disable_telegram_delivery_in_api_tests(monkeypatch):
+    async def no_op(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(
+        "app.api.assignments.notify_assignment_recipients_via_telegram",
+        no_op,
+    )
+
+
 @pytest.fixture
 def client():
     original_overrides = app.dependency_overrides.copy()
