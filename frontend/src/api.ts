@@ -46,6 +46,7 @@ export const classroomApi = {
   async list() { return (await api.get<Classroom[]>("/classrooms")).data; },
   async create(payload: { school_id: string; name: string; grade_label?: string | null }) { return (await api.post<Classroom>("/classrooms", payload)).data; },
   async addTeacher(classroomId: string, userId: string) { return (await api.post(`/classrooms/${classroomId}/teachers`, { user_id: userId })).data; },
+  async addTeacherByEmail(classroomId: string, email: string) { return (await api.post(`/classrooms/${classroomId}/teachers/by-email`, { email })).data; },
   async addStudent(classroomId: string, userId: string) { return (await api.post(`/classrooms/${classroomId}/students`, { user_id: userId })).data; },
 };
 
