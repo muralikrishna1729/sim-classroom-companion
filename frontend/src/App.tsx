@@ -150,6 +150,15 @@ function StudentAssignmentCard({item,refresh,notify}:{item:Assignment;refresh:()
   const [text,setText]=useState("");
   const [file,setFile]=useState<File|null>(null);
   const [busy,setBusy]=useState(false);
+  const [history,setHistory]=useState<import("./api").AssignmentHistory|null>(null);
+  const [historyError,setHistoryError]=useState("");
+  useEffect(()=>{
+    if(!item.recipient_id)return;
+    let cancelled=false;
+    assignmentApi.history(item.recipient_id).then(data=>{if(!cancelled)setHistory(data);})
+      .catch(error=>{if(!cancelled)setHistoryError(getApiErrorMessage(error,"Submission history is temporarily unavailable."));});
+    return ()=>{cancelled=true;};
+  },[item.recipient_id,item.my_status]);
   const status=(item.my_status||"pending").toLowerCase();
   const canSubmit=["in_progress","needs_revision","blocked"].includes(status);
   const update=async(next:"acknowledged"|"in_progress")=>{
@@ -180,6 +189,17 @@ function StudentAssignmentCard({item,refresh,notify}:{item:Assignment;refresh:()
     </form>}
     {status==="submitted"&&<p className="setup-hint">Your work has been submitted. Check the Feedback section after your teacher reviews it.</p>}
     {status==="completed"&&<p className="setup-hint">This assignment has been marked complete. Nice work!</p>}
+    {item.my_blocked_reason&&<div className="student-feedback-note"><strong>Help needed</strong><p>{item.my_blocked_reason}</p></div>}
+    <div className="student-history">
+      <div className="panel-heading"><div><h3>Submission history</h3><p>{history?.attempts.length||0} attempt{history?.attempts.length===1?"":"s"} recorded</p></div></div>
+      {historyError?<p className="setup-hint">{historyError}</p>:history?.attempts.length?history.attempts.map((attempt,index)=><article className="submission-attempt" key={attempt.submission_id}>
+        <div className="attempt-heading"><strong>Attempt {index+1}</strong><small>{new Date(attempt.submitted_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:item.timezone})}</small></div>
+        {attempt.text_content&&<p>{attempt.text_content}</p>}
+        {attempt.file_name&&<small className="setup-hint">Attached file: {attempt.file_name} ({attempt.file_size_bytes?Math.ceil(attempt.file_size_bytes/1024)+" KB":"size unavailable"})</small>}
+        {attempt.feedback.map(note=><div className="student-feedback-note" key={note.feedback_id}><strong>Feedback from {note.author_name}</strong><p>{note.feedback_text}</p><small>{new Date(note.created_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:item.timezone})}</small></div>)}
+        {!attempt.feedback.length&&<p className="setup-hint">No teacher feedback on this attempt yet.</p>}
+      </article>):<div className="empty-state compact">Your submitted attempts and teacher feedback will appear here.</div>}
+    </div>
   </section>;
 }
 
