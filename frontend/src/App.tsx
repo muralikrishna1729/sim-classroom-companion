@@ -24,9 +24,12 @@ function getApiErrorMessage(error: any, fallback: string): string {
 }
 
 function getDefaultRole(user: User): Role {
+  // Prefer the coordinator workspace, then the student workspace. This keeps
+  // demo/student accounts in the learner experience if old memberships leave
+  // both student and teacher roles active on the same account.
   if (user.roles.includes("coordinator")) return "coordinator";
-  if (user.roles.includes("teacher")) return "teacher";
   if (user.roles.includes("student")) return "student";
+  if (user.roles.includes("teacher")) return "teacher";
   // New accounts can create their first school; this is an onboarding view,
   // not an authorization grant. The API still enforces every operation.
   return "coordinator";
@@ -93,10 +96,10 @@ function App() {
 
   const signOut = () => { authApi.logout(); setUser(null); setClassrooms([]); setAssignments([]); };
   const navItems = role === "coordinator"
-    ? [{ label: "Overview", icon: LayoutDashboard }, { label: "Classrooms", icon: Users }, { label: "School setup", icon: Building2 }]
+    ? [{ label: "Overview", icon: LayoutDashboard }, { label: "Classrooms", icon: Users }, { label: "School setup", icon: Building2 }, { label: "Settings", icon: Settings }]
     : role === "teacher"
-      ? [{ label: "Overview", icon: LayoutDashboard }, { label: "Classrooms", icon: Users }, { label: "Assignments", icon: ClipboardList }, { label: "Progress", icon: BarChart3 }, { label: "Submissions", icon: BookOpen }]
-      : [{ label: "Overview", icon: LayoutDashboard }, { label: "My assignments", icon: ClipboardList }, { label: "Feedback", icon: BookOpen }];
+      ? [{ label: "Overview", icon: LayoutDashboard }, { label: "Classrooms", icon: Users }, { label: "Assignments", icon: ClipboardList }, { label: "Progress", icon: BarChart3 }, { label: "Submissions", icon: BookOpen }, { label: "Settings", icon: Settings }]
+      : [{ label: "Overview", icon: LayoutDashboard }, { label: "My assignments", icon: ClipboardList }, { label: "Feedback", icon: BookOpen }, { label: "Settings", icon: Settings }];
 
   if (!user) return <AuthScreen mode={authMode} setMode={setAuthMode} email={email} setEmail={setEmail} password={password} setPassword={setPassword} fullName={fullName} setFullName={setFullName} submit={authenticate} loading={loading} notice={notice} />;
 
@@ -107,10 +110,10 @@ function App() {
     <aside className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}>
       <div className="brand"><div className="brand-mark"><GraduationCap size={22}/></div><div><strong>classroom<span>.</span></strong><small>COMPANION</small></div><button className="icon-button mobile-close" onClick={() => setMobileNav(false)}><X size={18}/></button></div>
       <div className="workspace-label">WORKSPACE</div>
-      <div className="role-switch">{(user.roles.length ? user.roles : ["coordinator"] as Role[]).map(availableRole => <button key={availableRole} className={role === availableRole ? "active" : ""} onClick={() => {setRole(availableRole);setPage("Overview");}}>{availableRole.charAt(0).toUpperCase() + availableRole.slice(1)}</button>)}</div>
+
       <div className="nav-caption">MENU</div>
       <nav>{navItems.map(item => <button key={item.label} className={`nav-item ${page === item.label ? "selected" : ""}`} onClick={() => {setPage(item.label);setMobileNav(false);}}><item.icon size={18}/><span>{item.label}</span>{item.label === "Submissions" && <span className="nav-count">{assignments.length}</span>}</button>)}</nav>
-      <div className="sidebar-bottom"><div className="help-card"><div className="help-icon"><CircleHelp size={18}/></div><strong>Need a hand?</strong><p>Find your way around the classroom.</p><button onClick={() => setNotice({kind:"success",text:"Help center is coming soon."})}>Visit help center <ArrowRight size={13}/></button></div><button className={`nav-item ${page === "Settings" ? "selected" : ""}`} onClick={() => {setPage("Settings");setMobileNav(false);}}><Settings size={18}/><span>Settings</span></button><div className="profile-row"><div className="avatar">{user.full_name.slice(0,1).toUpperCase()}</div><div className="profile-meta"><strong>{user.full_name}</strong><small>{user.email}</small></div><button className="icon-button" title="Sign out" onClick={signOut}><LogOut size={17}/></button></div></div>
+      <div className="sidebar-bottom"><div className="help-card"><div className="help-icon"><CircleHelp size={18}/></div><strong>Need a hand?</strong><p>Find your way around the classroom.</p><button onClick={() => setNotice({kind:"success",text:"Help center is coming soon."})}>Visit help center <ArrowRight size={13}/></button></div><div className="profile-row"><div className="avatar">{user.full_name.slice(0,1).toUpperCase()}</div><div className="profile-meta"><strong>{user.full_name}</strong><small>{user.email}</small></div><button className="icon-button" title="Sign out" onClick={signOut}><LogOut size={17}/></button></div></div>
     </aside>
     {mobileNav && <button className="scrim" onClick={() => setMobileNav(false)} aria-label="Close menu"/>}
     <main className="main-area">
