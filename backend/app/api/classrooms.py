@@ -21,6 +21,7 @@ from app.schemas.classroom import (
     ClassroomCreateRequest,
     ClassroomMemberRequest,
     ClassroomTeacherEmailRequest,
+    ClassroomStudentEmailRequest,
     ClassroomMembershipResponse,
     ClassroomResponse,
 )
@@ -190,6 +191,36 @@ async def add_teacher_by_email(
         classroom_id=classroom_id,
         request=ClassroomMemberRequest(user_id=target_user.id),
         role=ClassRole.TEACHER,
+        current_user=current_user,
+        db=db,
+    )
+
+
+@router.post(
+    "/{classroom_id}/students/by-email",
+    response_model=ClassroomMembershipResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def add_student_by_email(
+    classroom_id: UUID,
+    request: ClassroomStudentEmailRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> ClassroomMembershipResponse:
+    """Enroll an existing registered student by email."""
+    result = await db.execute(
+        select(User).where(func.lower(User.email) == request.email, User.is_active.is_(True))
+    )
+    target_user = result.scalar_one_or_none()
+    if target_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No active account was found for that email. Ask the student to register first.",
+        )
+    return await _add_member(
+        classroom_id=classroom_id,
+        request=ClassroomMemberRequest(user_id=target_user.id),
+        role=ClassRole.STUDENT,
         current_user=current_user,
         db=db,
     )
