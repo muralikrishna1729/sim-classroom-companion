@@ -38,6 +38,7 @@ class ClassroomResponse(BaseModel):
     school_id: UUID
     name: str
     grade_label: str | None
+    school_timezone: str
 
 
 class ClassroomMembershipResponse(BaseModel):
