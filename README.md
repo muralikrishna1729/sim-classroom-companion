@@ -84,6 +84,10 @@ Never commit `backend/.env`, Telegram bot tokens, Groq API keys, database passwo
 
 See [Architecture](docs/ARCHITECTURE.md), [Decision log](docs/DECISIONS.md), and [Implementation plan](docs/IMPLEMENTATION_PLAN.md).
 
+## Team demo deployment
+
+See [Team Demo Deployment](docs/TEAM_DEMO_DEPLOYMENT.md) for the Cloudflare Pages + Render + Neon deployment runbook. It keeps deployment on `feature/frontend-demo` and uses a separate hosted database; it does not alter the local Docker database.
+
 ## Frontend demo
 
 The React + TypeScript frontend lives in `frontend/`.
