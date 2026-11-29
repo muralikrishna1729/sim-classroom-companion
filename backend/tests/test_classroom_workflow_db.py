@@ -16,9 +16,12 @@ from app.db.models import (
     MembershipStatus,
     RecipientStatus,
     School,
+    SchoolMembership,
+    SchoolRole,
     User,
 )
 from app.domains.assignments import list_user_assignments
+from app.domains.classrooms import ClassroomRuleViolation, add_classroom_member
 from app.domains.reviews import review_submission
 from app.domains.submissions import create_submission, get_student_submission_feedback
 
@@ -141,6 +144,49 @@ def test_student_assignment_submission_teacher_review_and_feedback_workflow():
             assert returned_feedback.id == feedback.id
             assert author.id == teacher.id
             assert author.full_name == "Workflow Teacher"
+
+        await engine.dispose()
+
+    asyncio.run(scenario())
+
+
+def test_teacher_can_enroll_student_only_in_their_own_classroom():
+    async def scenario():
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+
+        sessions = async_sessionmaker(engine, expire_on_commit=False)
+        async with sessions() as session:
+            school = School(name="Enrollment School", timezone="Asia/Kolkata", is_active=True)
+            teacher = User(full_name="Teacher", email="teacher-enroll@test.local", password_hash="x")
+            outsider = User(full_name="Outsider", email="outsider-enroll@test.local", password_hash="x")
+            student = User(full_name="Student", email="student-enroll@test.local", password_hash="x")
+            session.add_all([school, teacher, outsider, student])
+            await session.flush()
+            classroom = Classroom(school_id=school.id, name="Class 8-A")
+            session.add(classroom)
+            await session.flush()
+            session.add(ClassMembership(
+                classroom_id=classroom.id, user_id=teacher.id,
+                role=ClassRole.TEACHER, status=MembershipStatus.ACTIVE,
+            ))
+            await session.commit()
+
+            membership = await add_classroom_member(
+                session, actor_user_id=teacher.id, classroom_id=classroom.id,
+                user_id=student.id, role=ClassRole.STUDENT,
+            )
+            await session.commit()
+            assert membership.user_id == student.id
+            assert membership.role == ClassRole.STUDENT
+            assert membership.status == MembershipStatus.ACTIVE
+
+            with pytest.raises(ClassroomRuleViolation, match="teacher or school coordinator"):
+                await add_classroom_member(
+                    session, actor_user_id=outsider.id, classroom_id=classroom.id,
+                    user_id=student.id, role=ClassRole.STUDENT,
+                )
 
         await engine.dispose()
 
