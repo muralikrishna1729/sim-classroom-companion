@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import ClassRole, User
+from app.db.models import (\n    ClassMembership, ClassRole, Classroom, MembershipStatus, School,\n    SchoolMembership, SchoolRole, TelegramIdentity, User,\n)
 from app.db.session import get_db
 from app.dependencies.auth import get_current_user
 from app.domains.classrooms import (
@@ -246,3 +246,54 @@ async def add_student(
         current_user=current_user,
         db=db,
     )
+
+
+@router.get(
+    "/{classroom_id}/students",
+    response_model=list[ClassroomStudentResponse],
+)
+async def list_classroom_students(
+    classroom_id: UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> list[ClassroomStudentResponse]:
+    """List student memberships for an authorized classroom."""
+    classroom_result = await db.execute(
+        select(Classroom).join(School, School.id == Classroom.school_id).where(
+            Classroom.id == classroom_id, School.is_active.is_(True),
+        )
+    )
+    classroom = classroom_result.scalar_one_or_none()
+    if classroom is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Classroom not found.")
+
+    coordinator_result = await db.execute(select(SchoolMembership.id).where(
+        SchoolMembership.school_id == classroom.school_id,
+        SchoolMembership.user_id == current_user.id,
+        SchoolMembership.role == SchoolRole.COORDINATOR,
+        SchoolMembership.status == MembershipStatus.ACTIVE,
+    ))
+    teacher_result = await db.execute(select(ClassMembership.id).where(
+        ClassMembership.classroom_id == classroom_id,
+        ClassMembership.user_id == current_user.id,
+        ClassMembership.role == ClassRole.TEACHER,
+        ClassMembership.status == MembershipStatus.ACTIVE,
+    ))
+    if coordinator_result.scalar_one_or_none() is None and teacher_result.scalar_one_or_none() is None:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You cannot view this classroom roster.")
+
+    rows_result = await db.execute(
+        select(User, ClassMembership, TelegramIdentity)
+        .join(ClassMembership, ClassMembership.user_id == User.id)
+        .outerjoin(TelegramIdentity, TelegramIdentity.user_id == User.id)
+        .where(ClassMembership.classroom_id == classroom_id, ClassMembership.role == ClassRole.STUDENT)
+        .order_by(User.full_name.asc(), User.email.asc())
+    )
+    return [ClassroomStudentResponse(
+        user_id=user.id,
+        full_name=user.full_name,
+        email=user.email,
+        membership_status=membership.status.value,
+        telegram_linked=telegram_identity is not None,
+        telegram_username=telegram_identity.telegram_username if telegram_identity else None,
+    ) for user, membership, telegram_identity in rows_result.all()]
