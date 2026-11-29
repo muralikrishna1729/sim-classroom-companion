@@ -1,9 +1,35 @@
 """School creation and school-level access rules."""
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.db.models import MembershipStatus, School, SchoolMembership, SchoolRole
+from app.db.models import ClassMembership, MembershipStatus, School, SchoolMembership, SchoolRole
+
+class SchoolRuleViolation(Exception):
+    """Raised when an actor is not allowed to create a school."""
+
 
 async def create_school(db: AsyncSession, *, actor_user_id, name: str, timezone: str) -> School:
+    # First-time users may create their initial school. Existing classroom
+    # members may create another school only if they already coordinate one.
+    has_active_coordinator = exists(
+        select(SchoolMembership.id).where(
+            SchoolMembership.user_id == actor_user_id,
+            SchoolMembership.role == SchoolRole.COORDINATOR,
+            SchoolMembership.status == MembershipStatus.ACTIVE,
+        )
+    )
+    has_class_membership = exists(
+        select(ClassMembership.id).where(
+            ClassMembership.user_id == actor_user_id,
+            ClassMembership.status == MembershipStatus.ACTIVE,
+        )
+    )
+    access_result = await db.execute(select(has_active_coordinator, has_class_membership))
+    is_coordinator, has_class_role = access_result.one()
+    if has_class_role and not is_coordinator:
+        raise SchoolRuleViolation(
+            "Only a school coordinator can create another school. Ask your coordinator to grant access."
+        )
+
     school = School(name=name, timezone=timezone, is_active=True)
     db.add(school)
     await db.flush()
