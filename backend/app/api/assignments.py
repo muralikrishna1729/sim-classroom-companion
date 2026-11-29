@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import AssignmentRecipient, User
+from app.services.telegram_notifications import notify_assignment_recipients_via_telegram
 from app.db.session import get_db
 from app.dependencies.auth import get_current_user
 from app.domains.assignments import (
@@ -69,6 +70,15 @@ async def create_assignment_endpoint(
             status_code=status.HTTP_409_CONFLICT,
             detail="The assignment could not be created because of a data conflict.",
         ) from None
+
+    # Telegram is a best-effort side effect after the assignment transaction commits.
+    # A Telegram outage must never turn a successfully created assignment into an API failure.
+    await notify_assignment_recipients_via_telegram(
+        db,
+        assignment_id=assignment.id,
+        assignment_title=assignment.title,
+        due_at=assignment.due_at,
+    )
 
     return AssignmentResponse(
         id=assignment.id,
