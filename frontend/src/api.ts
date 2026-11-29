@@ -18,8 +18,11 @@ export type School = { id: string; name: string; timezone: string; is_active: bo
 export type Assignment = {
   id: string; classroom_id: string; title: string; instructions: string;
   status: string; due_at: string | null; timezone: string;
-  recipient_id?: string | null; my_status?: string | null;
+  recipient_id?: string | null; my_status?: string | null; my_blocked_reason?: string | null;
 };
+export type AssignmentHistoryFeedback = { feedback_id: string; author_id: string; author_name: string; feedback_text: string; created_at: string };
+export type AssignmentHistoryAttempt = { submission_id: string; submitted_at: string; text_content: string | null; file_name: string | null; mime_type: string | null; file_size_bytes: number | null; feedback: AssignmentHistoryFeedback[] };
+export type AssignmentHistory = { assignment_id: string; assignment_title: string; assignment_instructions: string; assignment_status: string; due_at: string | null; timezone: string; recipient_id: string; recipient_status: string; blocked_reason: string | null; attempts: AssignmentHistoryAttempt[] };
 export type ClassroomStudent = { user_id: string; full_name: string; email: string; membership_status: string; telegram_linked: boolean; telegram_username?: string | null };
 export type Notification = { id: string; title: string; message: string; read_at?: string | null; created_at: string };
 
@@ -66,6 +69,9 @@ export const assignmentApi = {
   },
   async updateProgress(recipientId: string, status: "acknowledged" | "in_progress" | "blocked") {
     return (await api.patch(`/assignments/recipients/${recipientId}/progress`, { status })).data;
+  },
+  async history(recipientId: string) {
+    return (await api.get<AssignmentHistory>(`/submissions/recipients/${recipientId}/history`)).data;
   },
   async submit(recipientId: string, textContent: string, file?: File | null) {
     const form = new FormData();
