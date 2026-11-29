@@ -1,3 +1,4 @@
+import pytest
 """Database-backed end-to-end test for the student/teacher assignment workflow."""
 import asyncio
 from uuid import uuid4
