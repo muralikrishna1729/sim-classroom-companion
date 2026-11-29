@@ -68,7 +68,7 @@ async def create_classroom(
 ) -> Classroom:
     """Create a classroom within a school managed by the coordinator."""
 
-    await _require_school_coordinator(
+    school = await _require_school_coordinator(
         db,
         school_id=school_id,
         actor_user_id=actor_user_id,
@@ -83,7 +83,7 @@ async def create_classroom(
     db.add(classroom)
     await db.flush()
 
-    return classroom
+    return classroom, school.timezone
 
 
 async def add_classroom_member(
@@ -214,7 +214,25 @@ async def list_user_classrooms(
         }
     )
 
-    return list(classrooms_by_id.values())
+    classrooms = list(classrooms_by_id.values())
+    if not classrooms:
+        return []
+
+    school_result = await db.execute(
+        select(School.id, School.timezone).where(
+            School.id.in_({classroom.school_id for classroom in classrooms})
+        )
+    )
+    timezones_by_school_id = {
+        school_id: timezone_name
+        for school_id, timezone_name in school_result.all()
+    }
+
+    return [
+        (classroom, timezones_by_school_id[classroom.school_id])
+        for classroom in classrooms
+        if classroom.school_id in timezones_by_school_id
+    ]
 
 
 async def add_student_to_group(
