@@ -23,6 +23,7 @@ export type Assignment = {
 export type AssignmentHistoryFeedback = { feedback_id: string; author_id: string; author_name: string; feedback_text: string; created_at: string };
 export type AssignmentHistoryAttempt = { submission_id: string; submitted_at: string; text_content: string | null; file_name: string | null; mime_type: string | null; file_size_bytes: number | null; feedback: AssignmentHistoryFeedback[] };
 export type AssignmentHistory = { assignment_id: string; assignment_title: string; assignment_instructions: string; assignment_status: string; due_at: string | null; timezone: string; recipient_id: string; recipient_status: string; blocked_reason: string | null; attempts: AssignmentHistoryAttempt[] };
+export type TeacherSubmission = { submission_id: string; assignment_id: string; assignment_title: string; assignment_instructions: string; due_at: string | null; recipient_id: string; student_id: string; student_name: string; recipient_status: string; submitted_at: string | null; submission_created_at: string; attempt_number: number; total_attempts: number; is_latest_attempt: boolean; text_content: string | null; file_name: string | null; mime_type: string | null; file_size_bytes: number | null };
 export type ClassroomStudent = { user_id: string; full_name: string; email: string; membership_status: string; telegram_linked: boolean; telegram_username?: string | null };
 export type Notification = { id: string; title: string; message: string; read_at?: string | null; created_at: string };
 
@@ -54,6 +55,7 @@ export const classroomApi = {
   async addStudent(classroomId: string, userId: string) { return (await api.post(`/classrooms/${classroomId}/students`, { user_id: userId })).data; },
   async addStudentByEmail(classroomId: string, email: string) { return (await api.post(`/classrooms/${classroomId}/students/by-email`, { email })).data; },
   async listStudents(classroomId: string) { return (await api.get<ClassroomStudent[]>(`/classrooms/${classroomId}/students`)).data; },
+  async listSubmissions(classroomId: string) { return (await api.get<TeacherSubmission[]>(`/classrooms/${classroomId}/submissions`)).data; },
 };
 
 export const assignmentApi = {
@@ -80,6 +82,12 @@ export const assignmentApi = {
     return (await api.post(`/assignments/recipients/${recipientId}/submissions`, form, {
       headers: { "Content-Type": "multipart/form-data" },
     })).data;
+  },
+};
+
+export const reviewApi = {
+  async review(submissionId: string, feedbackText: string, decision: "completed" | "needs_revision") {
+    return (await api.post(`/reviews/submissions/${submissionId}`, { feedback_text: feedbackText, decision })).data;
   },
 };
 
