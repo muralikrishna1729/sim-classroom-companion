@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     database_url: str = Field(default="postgresql+asyncpg://classroom_app:classroom_local_dev@localhost:5432/classroom_companion")
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     groq_api_key: str | None = None
-    groq_model: str | None = None
+    groq_model: str = "llama-3.3-70b-versatile"
     telegram_bot_token: str | None = None
     telegram_bot_username: str | None = None
     telegram_webhook_secret: str | None = Field(default=None, min_length=32)
