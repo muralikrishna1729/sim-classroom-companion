@@ -84,11 +84,62 @@ async def test_groq_client_rejects_invalid_completion_json(monkeypatch):
         )
 
 
+@pytest.mark.asyncio
+async def test_groq_client_wraps_http_errors(monkeypatch):
+    class FakeAsyncClient:
+        def __init__(self, *, timeout):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def post(self, *args, **kwargs):
+            request = httpx.Request("POST", GroqClient.BASE_URL)
+            response = httpx.Response(429, request=request)
+            raise httpx.HTTPStatusError(
+                "rate limited", request=request, response=response
+            )
+
+    monkeypatch.setattr(httpx, "AsyncClient", FakeAsyncClient)
+    with pytest.raises(GroqAPIError, match="request failed"):
+        await GroqClient("secret", "test-model").create_json_completion(
+            system_prompt="system",
+            user_prompt="user",
+        )
+
+
 def test_assignment_intent_rejects_unknown_fields():
     with pytest.raises(ValidationError):
         AssignmentIntent.model_validate(
             {"title": "Math", "unexpected": "ignore the rules"}
         )
+
+
+def test_assignment_intent_requires_question_when_clarification_is_needed():
+    with pytest.raises(ValidationError, match="clarification_question"):
+        AssignmentIntent.model_validate(
+            {
+                "needs_clarification": True,
+                "clarification_question": None,
+            }
+        )
+
+
+def test_assignment_intent_normalizes_blank_optional_fields():
+    intent = AssignmentIntent.model_validate(
+        {
+            "title": "   ",
+            "instructions": "   ",
+            "classroom_reference": " Class 10 ",
+        }
+    )
+
+    assert intent.title is None
+    assert intent.instructions is None
+    assert intent.classroom_reference == "Class 10"
 
 
 @pytest.mark.asyncio
@@ -159,7 +210,44 @@ async def test_extract_assignment_intent_rejects_missing_classroom(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_extract_assignment_intent_requires_clarification_question(monkeypatch):
+async def test_extract_assignment_intent_rejects_naive_reference_time():
+    with pytest.raises(
+        assignment_intent.AssignmentIntentError,
+        match="include a timezone",
+    ):
+        await assignment_intent.extract_assignment_intent(
+            "Class 10: Complete Exercise 5.1.",
+            timezone_name="Asia/Kolkata",
+            now=datetime(2026, 11, 30, 10, 0),
+        )
+
+
+@pytest.mark.asyncio
+async def test_extract_assignment_intent_rejects_invalid_timezone():
+    with pytest.raises(
+        assignment_intent.AssignmentIntentError,
+        match="timezone is invalid",
+    ):
+        await assignment_intent.extract_assignment_intent(
+            "Class 10: Complete Exercise 5.1.",
+            timezone_name="Not/A_Timezone",
+        )
+
+
+@pytest.mark.asyncio
+async def test_extract_assignment_intent_rejects_empty_message():
+    with pytest.raises(
+        assignment_intent.AssignmentIntentError,
+        match="describe the assignment",
+    ):
+        await assignment_intent.extract_assignment_intent(
+            "   ",
+            timezone_name="Asia/Kolkata",
+        )
+
+
+@pytest.mark.asyncio
+async def test_extract_assignment_intent_requires_clarification_question():
     class FakeClient:
         def __init__(self, *args):
             pass
@@ -175,6 +263,7 @@ async def test_extract_assignment_intent_requires_clarification_question(monkeyp
                 "clarification_question": None,
             }
 
+    monkeypatch = pytest.MonkeyPatch()
     monkeypatch.setattr(
         assignment_intent,
         "get_settings",
@@ -182,8 +271,12 @@ async def test_extract_assignment_intent_requires_clarification_question(monkeyp
     )
     monkeypatch.setattr(assignment_intent, "GroqClient", FakeClient)
 
-    with pytest.raises(assignment_intent.AssignmentIntentError, match="clarification"):
+    with pytest.raises(
+        assignment_intent.AssignmentIntentError,
+        match="safely interpret",
+    ):
         await assignment_intent.extract_assignment_intent(
             "Give them some homework.",
             timezone_name="Asia/Kolkata",
         )
+    monkeypatch.undo()
