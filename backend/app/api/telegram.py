@@ -106,9 +106,12 @@ async def _send(
     client: TelegramBotClient, chat_id: int, text: str,
     reply_markup: dict | None = None,
 ) -> None:
-    await client.send_message(
-        chat_id=chat_id, text=text, reply_markup=reply_markup
-    )
+    if reply_markup is None:
+        await client.send_message(chat_id=chat_id, text=text)
+    else:
+        await client.send_message(
+            chat_id=chat_id, text=text, reply_markup=reply_markup
+        )
 
 
 @router.post("/webhook")
@@ -157,9 +160,6 @@ async def receive_telegram_update(
                     )
                     answer = f"Assignment created: {assignment.title}"
                 elif action == "cancel":
-                    _, classrooms = await get_teacher_context(
-                        db, telegram_user_id=callback.from_user.id
-                    )
                     teacher, _ = await get_teacher_context(
                         db, telegram_user_id=callback.from_user.id
                     )
@@ -243,12 +243,6 @@ async def receive_telegram_update(
                 else:
                     try:
                         teacher, _ = await get_teacher_context(db, telegram_user_id=message.from_user.id)
-                        result = await db.execute(
-                            select(TelegramProcessedUpdate).where(
-                                TelegramProcessedUpdate.update_id == update.update_id
-                            )
-                        )
-                        del result
                         from app.db.models import TelegramAssignmentDraft
                         pending = await db.scalar(
                             select(TelegramAssignmentDraft)
