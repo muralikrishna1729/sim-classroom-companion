@@ -48,17 +48,25 @@ async def extract_assignment_intent(
     timezone_name: str,
     now: datetime | None = None,
 ) -> AssignmentIntent:
-    """Use Groq to extract a validated proposal; never create database records."""
+    """Use Groq to return a validated proposal; never create database records."""
     clean_message = message.strip()
     if not clean_message:
         raise AssignmentIntentError("Please describe the assignment.")
 
     try:
         school_timezone = ZoneInfo(timezone_name)
-    except ZoneInfoNotFoundError as exc:
+    except (ZoneInfoNotFoundError, ValueError) as exc:
         raise AssignmentIntentError("The school's timezone is invalid.") from exc
 
-    local_now = (now or datetime.now(school_timezone)).astimezone(school_timezone)
+    if now is not None and (
+        now.tzinfo is None or now.tzinfo.utcoffset(now) is None
+    ):
+        raise AssignmentIntentError(
+            "The reference time must include a timezone."
+        )
+
+    reference_now = now if now is not None else datetime.now(school_timezone)
+    local_now = reference_now.astimezone(school_timezone)
     user_prompt = (
         f"School timezone: {timezone_name}\n"
         f"Current local date and time: {local_now.isoformat()}\n"
@@ -91,10 +99,6 @@ async def extract_assignment_intent(
             "I couldn't safely interpret all assignment details. Please rephrase the request."
         ) from exc
 
-    if intent.needs_clarification and not intent.clarification_question:
-        raise AssignmentIntentError(
-            "I need one clarification before I can prepare this assignment."
-        )
     if not intent.needs_clarification and (
         not intent.title or not intent.instructions or not intent.classroom_reference
     ):
