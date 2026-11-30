@@ -184,15 +184,24 @@ async def receive_telegram_update(
             await db.commit()
             return {"ok": True}
         text = (message.text or "").strip()
+        parts = text.split(maxsplit=1) if text else []
+        command = parts[0].split("@", 1)[0].lower() if parts else ""
+        payload = parts[1].strip() if len(parts) > 1 else None
+
         if message.chat.type != "private":
+            if command == "/start" and payload:
+                reply = (
+                    "For security, account linking is available only in a private "
+                    "chat with this bot. Open the bot directly and use your personal "
+                    "SIM account link."
+                )
+                await _send(client, message.chat.id, reply)
             await db.commit()
             return {"ok": True}
+
         if not text:
             reply = "Please send a text message or use /help."
         else:
-            parts = text.split(maxsplit=1)
-            command = parts[0].split("@", 1)[0].lower()
-            payload = parts[1].strip() if len(parts) > 1 else None
             reply = ""
 
             if command == "/start" and payload:
