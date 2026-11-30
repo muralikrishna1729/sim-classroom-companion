@@ -1,5 +1,5 @@
 """Validated intermediate representation for natural-language assignment requests."""
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class AssignmentIntent(BaseModel):
@@ -15,16 +15,25 @@ class AssignmentIntent(BaseModel):
     needs_clarification: bool = False
     clarification_question: str | None = Field(default=None, max_length=500)
 
-    @field_validator("title", "instructions", "classroom_reference", "due_date_phrase", "clarification_question")
+    @field_validator(
+        "title",
+        "instructions",
+        "classroom_reference",
+        "due_date_phrase",
+        "clarification_question",
+        mode="before",
+    )
     @classmethod
     def blank_to_none(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        cleaned = value.strip()
-        return cleaned or None
-
-    @field_validator("needs_clarification")
-    @classmethod
-    def require_question_when_clarification_needed(cls, value: bool, info):
-        # The cross-field invariant is checked by the service after model validation.
+        if isinstance(value, str):
+            cleaned = value.strip()
+            return cleaned or None
         return value
+
+    @model_validator(mode="after")
+    def require_question_when_clarification_needed(self) -> "AssignmentIntent":
+        if self.needs_clarification and not self.clarification_question:
+            raise ValueError(
+                "clarification_question is required when needs_clarification is true"
+            )
+        return self
