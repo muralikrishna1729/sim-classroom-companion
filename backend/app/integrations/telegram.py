@@ -36,11 +36,22 @@ class TelegramBotClient:
         chat_id: int,
         text: str,
         parse_mode: str | None = None,
+        reply_markup: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         payload: dict[str, Any] = {"chat_id": chat_id, "text": text}
         if parse_mode is not None:
             payload["parse_mode"] = parse_mode
+        if reply_markup is not None:
+            payload["reply_markup"] = reply_markup
         return await self._post("sendMessage", payload)
+
+    async def answer_callback_query(
+        self, *, callback_query_id: str, text: str | None = None
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {"callback_query_id": callback_query_id}
+        if text:
+            payload["text"] = text
+        return await self._post("answerCallbackQuery", payload)
 
     async def get_me(self) -> dict[str, Any]:
         return await self._post("getMe", {})
