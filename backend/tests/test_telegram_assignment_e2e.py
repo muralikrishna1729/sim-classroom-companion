@@ -30,7 +30,6 @@ from app.main import app
 async def test_teacher_can_preview_confirm_and_retry_assignment_once(monkeypatch):
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
-    await engine.begin().__aenter__()  # keep connection lifecycle explicit
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
 
