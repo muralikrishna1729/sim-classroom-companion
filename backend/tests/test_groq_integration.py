@@ -154,9 +154,9 @@ async def test_extract_assignment_intent_preserves_relative_deadline(monkeypatch
         async def create_json_completion(self, *, system_prompt, user_prompt):
             captured["prompt"] = user_prompt
             return {
-                "title": "Mathematics",
-                "instructions": "Complete Exercises 5.1 and 5.2.",
-                "classroom_reference": "Class 10",
+                "title": "Chapter 5 Exercises",
+                "instructions": "Complete Chapter 5 exercises.",
+                "classroom_reference": "Class 8-A",
                 "target_type": "class",
                 "due_date_phrase": "tomorrow evening",
                 "needs_clarification": False,
@@ -168,14 +168,20 @@ async def test_extract_assignment_intent_preserves_relative_deadline(monkeypatch
     monkeypatch.setattr(assignment_intent, "GroqClient", FakeClient)
 
     result = await assignment_intent.extract_assignment_intent(
-        "Class 10 mathematics: complete Exercises 5.1 and 5.2 by tomorrow evening.",
+        "Create an assignment for Class 8-A:\n"
+        "Complete Chapter 5 exercises.\n"
+        "Deadline is tomorrow evening.",
         timezone_name="Asia/Kolkata",
         now=datetime(2026, 11, 30, 10, 0, tzinfo=ZoneInfo("Asia/Kolkata")),
     )
 
+    assert result.title == "Chapter 5 Exercises"
+    assert result.instructions == "Complete Chapter 5 exercises."
+    assert result.classroom_reference == "Class 8-A"
     assert result.due_date_phrase == "tomorrow evening"
     assert "2026-11-30T10:00:00+05:30" in captured["prompt"]
     assert "Do not resolve relative deadlines" in captured["prompt"]
+    assert '"classroom_reference": "Class 8-A"' in assignment_intent.SYSTEM_PROMPT
 
 
 @pytest.mark.asyncio
