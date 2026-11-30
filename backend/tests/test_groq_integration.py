@@ -247,7 +247,7 @@ async def test_extract_assignment_intent_rejects_empty_message():
 
 
 @pytest.mark.asyncio
-async def test_extract_assignment_intent_requires_clarification_question():
+async def test_extract_assignment_intent_requires_clarification_question(monkeypatch):
     class FakeClient:
         def __init__(self, *args):
             pass
@@ -263,7 +263,6 @@ async def test_extract_assignment_intent_requires_clarification_question():
                 "clarification_question": None,
             }
 
-    monkeypatch = pytest.MonkeyPatch()
     monkeypatch.setattr(
         assignment_intent,
         "get_settings",
@@ -279,4 +278,3 @@ async def test_extract_assignment_intent_requires_clarification_question():
             "Give them some homework.",
             timezone_name="Asia/Kolkata",
         )
-    monkeypatch.undo()
